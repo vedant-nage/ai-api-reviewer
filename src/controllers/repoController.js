@@ -1,0 +1,152 @@
+const mongoose = require('mongoose');
+const RepoScan = require('../models/RepoScan');
+const Organization = require('../models/Organization');
+const githubService = require('../services/githubService');
+const { scanQueue } = require('../queues/scanQueue');
+
+/**
+ * POST /api/v1/repo/scan
+ * Triggers a manual repository scan via background BullMQ queue with quota enforcement.
+ */
+exports.scanRepo = async (req, res, next) => {
+  try {
+    const rawUrl = req.body?.repoUrl;
+    const repoUrl = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+
+    if (!repoUrl) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide a GitHub repository URL (e.g. https://github.com/owner/repo).'
+      });
+    }
+
+    let owner;
+    let repo;
+
+    try {
+      ({ owner, repo } = githubService.parseRepoUrl(repoUrl));
+    } catch (err) {
+      return res.status(400).json({
+        success: false,
+        error: err.message
+      });
+    }
+
+    const userId = req.user?.userId;
+    let orgId = req.user?.orgId;
+
+    // Resolve or verify organization quota
+    let org = null;
+    if (orgId && mongoose.Types.ObjectId.isValid(orgId)) {
+      org = await Organization.findById(orgId);
+    }
+
+    if (!org) {
+      // Fallback: create default organization for the user if none linked
+      org = await Organization.create({
+        name: `${owner}-org`,
+        monthlyScanLimit: 50,
+        scansUsedThisMonth: 0
+      });
+      orgId = org._id.toString();
+    }
+
+    // Enforce monthly quota limit
+    if (org.scansUsedThisMonth >= org.monthlyScanLimit) {
+      return res.status(429).json({
+        success: false,
+        error: `Monthly scan quota limit reached (${org.scansUsedThisMonth}/${org.monthlyScanLimit}). Please upgrade your plan.`
+      });
+    }
+
+    // Atomically increment quota
+    await Organization.findByIdAndUpdate(org._id, {
+      $inc: { scansUsedThisMonth: 1 }
+    });
+
+    // Create scan record in DB
+    const scan = await RepoScan.create({
+      userId: new mongoose.Types.ObjectId(userId),
+      orgId: org._id,
+      repoUrl,
+      owner,
+      repo,
+      status: 'queued'
+    });
+
+    // Enqueue to background BullMQ worker
+    await scanQueue.add('analyze-repo', {
+      scanId: scan._id.toString(),
+      userId: userId.toString(),
+      orgId: org._id.toString(),
+      owner,
+      repo,
+      repoUrl
+    });
+
+    return res.status(202).json({
+      success: true,
+      scanId: scan._id.toString(),
+      status: 'queued',
+      message: 'Repository scan queued successfully.'
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/v1/repo/scan/:scanId/status
+ * Returns scan status with strict ownership check to prevent IDOR/BOLA.
+ */
+exports.getScanStatus = async (req, res, next) => {
+  try {
+    const { scanId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(scanId)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid scan ID format.'
+      });
+    }
+
+    const scan = await RepoScan.findById(scanId).select(
+      'userId orgId status totalFiles totalFound scannedFiles capped findingsCount qualityScore errorMessage completedAt'
+    );
+
+    if (!scan) {
+      return res.status(404).json({
+        success: false,
+        error: 'Scan not found.'
+      });
+    }
+
+    // Access Control: Verify requester is the owner or member of the organization
+    const requestingUserId = req.user?.userId;
+    const requestingOrgId = req.user?.orgId;
+
+    const isOwner = scan.userId && scan.userId.toString() === requestingUserId;
+    const isOrgMember = scan.orgId && requestingOrgId && scan.orgId.toString() === requestingOrgId;
+
+    if (!isOwner && !isOrgMember) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden: You do not have permission to view this scan.'
+      });
+    }
+
+    return res.status(200).json({
+      status: scan.status,
+      totalFiles: scan.totalFiles,
+      totalFound: scan.totalFound,
+      scannedFiles: scan.scannedFiles,
+      capped: scan.capped,
+      findingsCount: scan.findingsCount,
+      qualityScore: scan.qualityScore,
+      errorMessage: scan.errorMessage,
+      completedAt: scan.completedAt
+    });
+  } catch (err) {
+    return next(err);
+  }
+};

@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  app:
+    container_name: api-reviewer-backend
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - MONGODB_URI=mongodb://api-reviewer-mongo:27017/ai-api-reviewer-db
+      - REDIS_HOST=api-reviewer-redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=${JWT_SECRET}
+      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+    volumes:
+      - ./src:/usr/src/app/src
+      - ./public:/usr/src/app/public
+    depends_on:
+      - mongo
+      - redis
+    restart: always
+
+  mongo:
+    container_name: api-reviewer-mongo
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - api-reviewer-mongo-data:/data/db
+    restart: always
+
+  redis:
+    container_name: api-reviewer-redis
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    restart: always
+
+volumes:
+  api-reviewer-mongo-data:
