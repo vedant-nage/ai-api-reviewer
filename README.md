@@ -2,7 +2,7 @@
 
 An enterprise-grade, AI-assisted security and API review tool that analyzes backend codebases, parses route ASTs, and leverages Groq LLMs (such as Qwen 2.5) to detect vulnerabilities, IDOR risks, broken authentication, sensitive data leakage, and OWASP API Top 10 issues.
 
-## 🚀 Features
+## Features
 
 - **AST Code Analysis**: Uses `@babel/parser` and `@babel/traverse` to extract route handlers, middleware chains, HTTP methods, and parameter schemes.
 - **AI-Powered Vulnerability Detection**: Analyzes extracted endpoints with LLMs to detect:
@@ -42,7 +42,7 @@ ai-api-reviewer/
 
 ---
 
-## 📋 Prerequisites
+## Prerequisites
 
 - **Node.js**: v18+ or v20+
 - **MongoDB**: v6+ or v7+
@@ -105,7 +105,7 @@ npm run dev
 
 ---
 
-## 🧪 Running Tests
+##  Running Tests
 
 ```bash
 npm test
@@ -113,6 +113,6 @@ npm test
 
 ---
 
-## 📄 License
+## License
 
 MIT License. See [LICENSE](LICENSE) for details.
