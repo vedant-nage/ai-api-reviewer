@@ -1,4 +1,4 @@
-﻿# AI API Reviewer & Security Scanner 🛡️🤖
+﻿# AI API Reviewer & Security Scanner
 
 An enterprise-grade, AI-assisted security and API review tool that analyzes backend codebases, parses route ASTs, and leverages Groq LLMs (such as Qwen 2.5) to detect vulnerabilities, IDOR risks, broken authentication, sensitive data leakage, and OWASP API Top 10 issues.
 
