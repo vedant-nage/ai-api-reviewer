@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-900 text-slate-100">
+<html lang="en" class="h-full bg-slate-900 text-slate-100 scroll-smooth">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,6 +29,88 @@
     </div>
   </header>
 
+  <!-- Hero & Landing Section -->
+  <section class="border-b border-slate-800 bg-slate-900 px-6 py-12">
+    <div class="max-w-4xl mx-auto text-center space-y-4">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+        Automated AST & Security Static Analysis
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white max-w-2xl mx-auto leading-snug">
+        Automated Security Review for API Codebases
+      </h2>
+      <p class="text-slate-400 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+        Static code analysis for Node.js APIs. Detects OWASP API vulnerabilities, authentication gaps, and authorization flaws using Abstract Syntax Trees and LLM verification.
+      </p>
+      <div class="flex items-center justify-center gap-3 pt-2">
+        <a href="#scanner-tool" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1.5">
+          <span>Start Repository Scan</span>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+        <a href="#how-it-works" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-md border border-slate-700 transition-colors">
+          Workflow
+        </a>
+      </div>
+
+      <!-- Feature Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-8 text-left">
+        <div class="bg-slate-800/50 border border-slate-700/70 rounded-lg p-4">
+          <div class="w-8 h-8 rounded bg-slate-700/60 text-indigo-400 flex items-center justify-center mb-2.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+          </div>
+          <h3 class="text-slate-100 text-sm font-semibold mb-1">AST Static Analysis</h3>
+          <p class="text-slate-400 text-xs leading-relaxed">Parses JavaScript syntax trees to identify routes, authorization middlewares, and request validation parameters without execution.</p>
+        </div>
+        <div class="bg-slate-800/50 border border-slate-700/70 rounded-lg p-4">
+          <div class="w-8 h-8 rounded bg-slate-700/60 text-indigo-400 flex items-center justify-center mb-2.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 class="text-slate-100 text-sm font-semibold mb-1">Security Rule Verification</h3>
+          <p class="text-slate-400 text-xs leading-relaxed">Cross-references endpoints against OWASP API standards, flagging missing access controls and rate limits with line-level references.</p>
+        </div>
+        <div class="bg-slate-800/50 border border-slate-700/70 rounded-lg p-4">
+          <div class="w-8 h-8 rounded bg-slate-700/60 text-indigo-400 flex items-center justify-center mb-2.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          </div>
+          <h3 class="text-slate-100 text-sm font-semibold mb-1">Queue-Based Execution</h3>
+          <p class="text-slate-400 text-xs leading-relaxed">Redis-backed BullMQ workers process scans asynchronously, handling large repositories and webhooks reliably.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works Section -->
+  <section id="how-it-works" class="border-b border-slate-800 bg-slate-950/40 px-6 py-8">
+    <div class="max-w-4xl mx-auto">
+      <h2 class="text-center text-lg font-semibold text-white mb-6 tracking-tight">Audit Pipeline</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="border-l-2 border-indigo-500/50 pl-3">
+          <span class="font-mono text-xs text-indigo-400 font-bold block mb-1">01 / Ingestion</span>
+          <h4 class="text-slate-200 text-sm font-medium mb-1">Repository Extraction</h4>
+          <p class="text-slate-400 text-xs leading-relaxed">Repository code is cloned or fetched via GitHub API and routed to the BullMQ scan queue.</p>
+        </div>
+        <div class="border-l-2 border-indigo-500/50 pl-3">
+          <span class="font-mono text-xs text-indigo-400 font-bold block mb-1">02 / Analysis</span>
+          <h4 class="text-slate-200 text-sm font-medium mb-1">AST & Model Evaluation</h4>
+          <p class="text-slate-400 text-xs leading-relaxed">Routes, controllers, and database models are parsed to identify architectural security weaknesses.</p>
+        </div>
+        <div class="border-l-2 border-indigo-500/50 pl-3">
+          <span class="font-mono text-xs text-indigo-400 font-bold block mb-1">03 / Reporting</span>
+          <h4 class="text-slate-200 text-sm font-medium mb-1">Score & Remediation</h4>
+          <p class="text-slate-400 text-xs leading-relaxed">Generates a weighted security index (0–100) with prioritized findings and recommended patches.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scanner Section Header -->
+  <div id="scanner-tool" class="max-w-7xl w-full mx-auto px-6 pt-6 pb-1">
+    <h2 class="text-base font-semibold text-white tracking-tight">
+      Repository Scanner
+    </h2>
+    <p class="text-xs text-slate-400 mt-0.5">Enter a public repository URL to run the security pipeline.</p>
+  </div>
+
   <!-- Main Content Grid -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
 
@@ -55,6 +137,11 @@
     </section>
 
   </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800 bg-slate-950/80 px-6 py-6 mt-auto text-center text-xs text-slate-500">
+    <p>AI API Reviewer • Automated AST Security & LLM Vulnerability Analysis • Built with Node.js, Express, Groq, BullMQ & Redis</p>
+  </footer>
 
   <!-- Auth Modal Dialog -->
   <div id="auth-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
