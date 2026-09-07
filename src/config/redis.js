@@ -3,15 +3,19 @@ const env = require('./env');
 
 const isTest = process.env.NODE_ENV === 'test';
 
-const redisConfig = {
-  host: env.REDIS_HOST,
-  port: env.REDIS_PORT,
+const redisOptions = {
   maxRetriesPerRequest: null, // Required by BullMQ
   enableReadyCheck: false,
   lazyConnect: true
 };
 
-const redisConnection = new Redis(redisConfig);
+const redisConnection = env.REDIS_URL
+  ? new Redis(env.REDIS_URL, redisOptions)
+  : new Redis({
+      host: env.REDIS_HOST,
+      port: env.REDIS_PORT,
+      ...redisOptions
+    });
 
 if (!isTest) {
   redisConnection.connect().catch((err) => {

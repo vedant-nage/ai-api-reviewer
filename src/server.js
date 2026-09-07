@@ -17,6 +17,7 @@ const errorHandler = require('./middleware/errorHandler');
 require('./queues/scanWorker');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Security: Disable Express fingerprinting header
 app.disable('x-powered-by');
