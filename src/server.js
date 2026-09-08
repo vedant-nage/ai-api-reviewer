@@ -11,7 +11,9 @@ const authRoutes = require('./routes/authRoutes');
 const repoRoutes = require('./routes/repoRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
+const healthRoutes = require('./routes/healthRoutes');
 const errorHandler = require('./middleware/errorHandler');
+const initKeepAlive = require('./services/keepAliveService');
 
 // Initialize Background BullMQ Worker
 require('./queues/scanWorker');
@@ -69,6 +71,8 @@ connectDB();
 app.use(express.static(path.join(__dirname, '../public')));
 
 // --- API ROUTES ---
+app.use('/health', healthRoutes);
+app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/auth', authRoutes); // backward compatibility
 app.use('/api/v1/repo', repoRoutes);
@@ -86,6 +90,8 @@ app.use(errorHandler);
 const PORT = env.PORT;
 const server = app.listen(PORT, () => {
   console.log(`[Server] AI API Reviewer running in ${env.NODE_ENV} mode on port ${PORT}`);
+  // Initialize Render Keep-Alive Service
+  initKeepAlive();
 });
 
 // Graceful Shutdown Handling

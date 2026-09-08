@@ -113,3 +113,17 @@ export async function fetchScanFindings(scanId) {
   }
   return res.json();
 }
+
+/**
+ * Fetch recently scanned repositories for the current user.
+ * Returns { success: true, repos: [...] }
+ */
+export async function fetchRecentRepos() {
+  const res = await fetch(`${BASE_URL}/repo/recent`);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to fetch recent repositories');
+  }
+  return res.json();
+}
+

@@ -64,8 +64,99 @@ export function renderAuthHeader(authData) {
   `;
 }
 
-// Render the scan input form
-export function renderScanForm() {
+// Format relative date (e.g. 2h ago, yesterday)
+export function formatRelativeTime(dateStr) {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffSec = Math.floor((now - date) / 1000);
+
+  if (diffSec < 60) return 'just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+  return date.toLocaleDateString();
+}
+
+// Render the scan input form with optional recent repositories
+export function renderScanForm(recentRepos = []) {
+  const hasRecent = Array.isArray(recentRepos) && recentRepos.length > 0;
+
+  const recentListHtml = hasRecent
+    ? `
+      <div class="mt-5 pt-4 border-t border-slate-700/60">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            Recent Repositories
+          </h3>
+          <span class="text-[11px] text-slate-500">${recentRepos.length} available</span>
+        </div>
+        <div class="space-y-2.5">
+          ${recentRepos.map(repo => {
+            const scoreStyle = repo.qualityScore != null ? getScoreColor(repo.qualityScore) : 'bg-slate-800 text-slate-400 border-slate-700';
+            return `
+              <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-700/70 hover:border-slate-600 transition space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+                      </svg>
+                      <span class="font-medium text-xs text-slate-200 truncate" title="${escapeHtml(repo.owner)}/${escapeHtml(repo.repo)}">
+                        ${escapeHtml(repo.owner)}/${escapeHtml(repo.repo)}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
+                      <span>${repo.findingsCount ?? 0} issue${repo.findingsCount === 1 ? '' : 's'}</span>
+                      <span>•</span>
+                      <span>${formatRelativeTime(repo.createdAt)}</span>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-bold border shrink-0 ${scoreStyle}">
+                    ${repo.qualityScore != null ? `${repo.qualityScore}/100` : '--'}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 pt-1 border-t border-slate-800/80">
+                  <button
+                    type="button"
+                    data-action="view-cached-report"
+                    data-scan-id="${escapeHtml(repo.scanId)}"
+                    class="flex-1 py-1 px-2 text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-indigo-200 rounded border border-slate-700 transition flex items-center justify-center gap-1 cursor-pointer"
+                    title="View cached scan report instantly without using quota"
+                  >
+                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
+                      <path d="M14 2v6h6"></path>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    View Report
+                  </button>
+                  <button
+                    type="button"
+                    data-action="rescan-repo"
+                    data-repo-url="${escapeHtml(repo.repoUrl)}"
+                    class="py-1 px-2 text-[11px] font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded border border-indigo-500/30 transition flex items-center justify-center gap-1 cursor-pointer"
+                    title="Re-run fresh scan"
+                  >
+                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 11-.57-8.38l5.67-5.67"></path>
+                    </svg>
+                    Re-scan
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `
+    : '';
+
   return `
     <div class="p-5 rounded-xl bg-slate-800 border border-slate-700">
       <h2 class="text-base font-semibold text-slate-200 mb-1">Scan a GitHub Repository</h2>
@@ -87,6 +178,7 @@ export function renderScanForm() {
         </button>
       </div>
       <p id="scan-error" class="text-xs text-red-400 mt-2 hidden"></p>
+      ${recentListHtml}
     </div>
   `;
 }

@@ -6,7 +6,8 @@ import {
   fetchOrgUsage,
   submitRepoScan,
   fetchScanStatus,
-  fetchScanFindings
+  fetchScanFindings,
+  fetchRecentRepos
 } from './api.js';
 
 import {
@@ -22,6 +23,7 @@ import {
 let currentAuth = null; // { user: { email }, org: { id, name } }
 let pollInterval = null;
 let currentScanId = null;
+let recentRepos = [];
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
@@ -78,6 +80,28 @@ function setupGlobalEvents() {
       window.handleLogout();
       return;
     }
+
+    // View cached report button
+    const viewReportBtn = e.target.closest('[data-action="view-cached-report"]');
+    if (viewReportBtn) {
+      e.preventDefault();
+      const scanId = viewReportBtn.getAttribute('data-scan-id');
+      if (scanId) {
+        window.viewCachedReport(scanId);
+      }
+      return;
+    }
+
+    // Re-scan repository button
+    const rescanBtn = e.target.closest('[data-action="rescan-repo"]');
+    if (rescanBtn) {
+      e.preventDefault();
+      const repoUrl = rescanBtn.getAttribute('data-repo-url');
+      if (repoUrl) {
+        window.rescanRepo(repoUrl);
+      }
+      return;
+    }
   });
 
   // Enter key support for Scan Input
@@ -98,13 +122,17 @@ async function initAuth() {
         user: data.user,
         org: data.org || null
       };
+      await loadRecentRepos();
     } else {
       currentAuth = null;
+      recentRepos = [];
     }
   } catch {
     currentAuth = null;
+    recentRepos = [];
   }
   updateAuthUI();
+  renderInputPanel();
 }
 
 function updateAuthUI() {
@@ -228,6 +256,8 @@ window.submitAuthForm = async function (e, mode) {
     };
 
     updateAuthUI();
+    await loadRecentRepos();
+    renderInputPanel();
     window.closeAuthModal();
     await loadUsage();
   } catch (err) {
@@ -255,6 +285,7 @@ window.handleLogout = async function () {
     console.error('Logout error:', err.message);
   }
   currentAuth = null;
+  recentRepos = [];
   updateAuthUI();
   await loadUsage();
   window.startNewScan();
@@ -278,9 +309,24 @@ async function loadUsage() {
   }
 }
 
+// ─── Recent Repositories ──────────────────────────────────────────────────────
+async function loadRecentRepos() {
+  if (!currentAuth || !currentAuth.user) {
+    recentRepos = [];
+    return;
+  }
+  try {
+    const data = await fetchRecentRepos();
+    recentRepos = Array.isArray(data.repos) ? data.repos : [];
+  } catch (err) {
+    console.warn('[Recent repos load error]', err.message);
+    recentRepos = [];
+  }
+}
+
 // ─── Left panel: scan form ────────────────────────────────────────────────────
 function renderInputPanel() {
-  document.getElementById('pr-list').innerHTML = renderScanForm();
+  document.getElementById('pr-list').innerHTML = renderScanForm(recentRepos);
   const input = document.getElementById('repo-url-input');
   if (input) {
     input.focus();
@@ -354,14 +400,35 @@ window.startScan = async function () {
 };
 
 // ─── Reset to new scan ────────────────────────────────────────────────────────
-window.startNewScan = function () {
+window.startNewScan = async function () {
   stopPolling();
   currentScanId = null;
+  await loadRecentRepos();
   renderInputPanel();
   setFindingsHeader('Ready to scan', 'Enter a GitHub repo URL on the left and click Scan.');
   document.getElementById('findings-container').innerHTML =
     '<p class="text-slate-500 text-sm italic">No scan results yet.</p>';
   document.getElementById('score-pill').classList.add('hidden');
+};
+
+// ─── Instant cached report viewing (zero quota consumed) ─────────────────────
+window.viewCachedReport = async function (scanId) {
+  stopPolling();
+  currentScanId = scanId;
+  setFindingsHeader('Loading report...', 'Fetching cached analysis and security findings...');
+  document.getElementById('findings-container').innerHTML =
+    '<div class="flex items-center justify-center p-12 text-slate-400 text-sm">Loading cached security findings...</div>';
+  document.getElementById('score-pill').classList.add('hidden');
+  await loadResults(scanId);
+};
+
+// ─── Re-scan repository ──────────────────────────────────────────────────────
+window.rescanRepo = function (repoUrl) {
+  const input = document.getElementById('repo-url-input');
+  if (input) {
+    input.value = repoUrl;
+  }
+  window.startScan();
 };
 
 // ─── Polling ──────────────────────────────────────────────────────────────────
@@ -388,6 +455,7 @@ async function poll(scanId) {
       stopPolling();
       await loadResults(scanId);
       await loadUsage();
+      await loadRecentRepos();
     } else if (status.status === 'failed') {
       stopPolling();
       setFindingsHeader('Scan failed', status.errorMessage || 'An error occurred during analysis.');
@@ -395,6 +463,7 @@ async function poll(scanId) {
         <div class="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
           ${status.errorMessage || 'Scan failed. Check your GitHub token and repo URL.'}
         </div>`;
+      await loadRecentRepos();
       renderInputPanel();
     }
   } catch (err) {

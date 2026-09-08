@@ -150,3 +150,57 @@ exports.getScanStatus = async (req, res, next) => {
     return next(err);
   }
 };
+
+/**
+ * GET /api/v1/repo/recent
+ * Returns the user's recently scanned repositories (deduplicated by repoUrl, latest first).
+ */
+exports.getRecentScans = async (req, res, next) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized: User not identified.'
+      });
+    }
+
+    // Query scans initiated by this user, ordered by most recent first
+    const scans = await RepoScan.find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .select('repoUrl owner repo branch status findingsCount qualityScore createdAt completedAt');
+
+    // Deduplicate by repoUrl so the user sees the latest scan for each unique repository
+    const seenUrls = new Set();
+    const recentRepos = [];
+
+    for (const scan of scans) {
+      if (!seenUrls.has(scan.repoUrl)) {
+        seenUrls.add(scan.repoUrl);
+        recentRepos.push({
+          scanId: scan._id.toString(),
+          repoUrl: scan.repoUrl,
+          owner: scan.owner,
+          repo: scan.repo,
+          branch: scan.branch,
+          status: scan.status,
+          findingsCount: scan.findingsCount,
+          qualityScore: scan.qualityScore,
+          createdAt: scan.createdAt,
+          completedAt: scan.completedAt
+        });
+      }
+      if (recentRepos.length >= 6) {
+        break;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      repos: recentRepos
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
