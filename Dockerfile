@@ -1,7 +1,7 @@
 # ==========================================
 # Stage 1: Production Dependencies
 # ==========================================
-FROM node:20-alpine AS deps
+FROM node:25-alpine AS deps
 
 WORKDIR /usr/src/app
 
@@ -11,7 +11,7 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 # ==========================================
 # Stage 2: Slim Production Runtime
 # ==========================================
-FROM node:20-alpine AS runner
+FROM node:25-alpine AS runner
 
 WORKDIR /usr/src/app
 
