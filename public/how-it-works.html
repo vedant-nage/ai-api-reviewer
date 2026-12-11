@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works — API Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="w">
+  <a class="brand" href="index.html"><i></i>api/reviewer</a>
+  <nav><a href="index.html">Home</a><a href="how-it-works.html" class=cur>How it works</a><a href="scan.html">Scanner</a></nav>
+  <div class="acts"><a class="b s" href="/login">Log in</a><a class="b s f" href="/signup">Sign up</a></div>
+</div></header>
+
+<div class="w">
+  <div class="pagehead">
+    <p class="m kick mute">How it works</p>
+    <h1>Three checks, each one tied to a line of your code.</h1>
+  </div>
+  <div style="height:56px"></div>
+  <div class="led">
+    <div>
+      <details class="li on" data-k="0" open><summary><span class="m">A</span><h3>Read the syntax tree</h3><span class="faq-toggle" aria-hidden="true"></span></summary><p>Parses JavaScript to find routes, authorization middleware and request parameters. Nothing in your repo is ever executed.</p></details>
+      <details class="li" data-k="1"><summary><span class="m">B</span><h3>Check it against OWASP</h3><span class="faq-toggle" aria-hidden="true"></span></summary><p>Every endpoint is tested against OWASP API standards. Missing access controls and rate limits are flagged with file and line.</p></details>
+      <details class="li" data-k="2"><summary><span class="m">C</span><h3>Run it in a queue</h3><span class="faq-toggle" aria-hidden="true"></span></summary><p>Redis-backed BullMQ workers process scans asynchronously, so large repositories and webhooks don't block each other.</p></details>
+    </div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+
+<section id="pipeline"><div class="w">
+  <div class="sh"><p class="m mute">/ Pipeline</p><h2>From a URL to a prioritized fix list.</h2></div>
+  <div class="pipe">
+    <div class="pp"><p class="m">Ingestion</p><div class="big">01</div><h3>Repository extraction</h3><p>Code is cloned or fetched via the GitHub API and routed to the BullMQ scan queue.</p></div>
+    <div class="pp"><p class="m">Analysis</p><div class="big">02</div><h3>AST &amp; model evaluation</h3><p>Routes, controllers and database models are parsed to find architectural weaknesses.</p></div>
+    <div class="pp"><p class="m">Reporting</p><div class="big">03</div><h3>Score &amp; remediation</h3><p>A weighted security index from 0 to 100, with findings ranked and patches suggested.</p></div>
+  </div>
+  <div style="height:84px"></div>
+</div></section>
+
+<div class="band"><div class="w">
+  <h2>Ready to see it on your own code?</h2>
+  <a class="b f" href="scan.html">Open the scanner →</a>
+</div></div>
+
+<footer><div class="w m"><span>api/reviewer · MIT License</span><span class="mute"><a href="https://github.com/vedant-nage/ai-api-reviewer" target="_blank" rel="noopener" style="border-bottom:1px solid">GitHub repo ↗</a> &nbsp; Node.js · Express · Groq · BullMQ · Redis · MongoDB</span></div></footer>
+<script>
+
+// Set this to your Express scan route.
+// Expects: { score, findings: [{ severity, title, file, line, description }] }
+const SCAN_ENDPOINT='/api/scan';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const panes=[
+`<div class="t"><span>routes/users.js</span><span>ast.parse()</span></div><pre><span class="dim"> 9  </span>const router = express.Router();
+<span class="dim">10  </span>
+<span class="dim">11  </span>router.get(<span class="ok">'/users/:id'</span>,
+<span class="dim">12  </span><span class="bad">  async (req, res) =&gt; {</span>
+<span class="dim">13  </span>    const u = await User.findById(req.params.id);
+<span class="dim">14  </span>    res.json(u);
+<span class="dim">15  </span>});
+
+<span class="dim">// found</span>
+route       GET /users/:id
+middleware  <span class="no">none</span>
+param       req.params.id  <span class="wn">unvalidated</span></pre>`,
+`<div class="t"><span>owasp-api-top10</span><span>6 checks</span></div><pre>API1  Broken object-level auth     <span class="no">FAIL</span>  L12
+API2  Broken authentication        <span class="ok">PASS</span>
+API3  Property-level exposure      <span class="wn">WARN</span>  L91
+API4  Unrestricted resource use    <span class="no">FAIL</span>  L48
+API5  Function-level auth          <span class="ok">PASS</span>
+API8  Security misconfiguration    <span class="wn">WARN</span>  L3
+
+<span class="dim">score   </span>62 / 100
+<span class="dim">patches </span>4 suggested</pre>`,
+`<div class="t"><span>bullmq · scan-queue</span><span>worker-2</span></div><pre><span class="dim">00:00</span> job#0142 <span class="ok">queued</span>   acme/orders-api
+<span class="dim">00:02</span> fetch    github api · 214 files
+<span class="dim">00:05</span> parse    routes ........ 38
+<span class="dim">00:09</span> parse    controllers ... 21
+<span class="dim">00:14</span> verify   llm · 7 candidates
+<span class="dim">00:21</span> score    62
+<span class="dim">00:21</span> job#0142 <span class="ok">completed</span></pre>`];
+const items=[...document.querySelectorAll('.li')];
+function show(k){
+  items.forEach((item,i)=>item.classList.toggle('on',i===Number(k)&&item.open));
+  $('pane').innerHTML=panes[k];
+}
+items.forEach(item=>{
+  item.addEventListener('toggle',()=>{
+    if(item.open){
+      items.forEach(other=>{if(other!==item)other.open=false});
+      show(item.dataset.k);
+    }else{
+      item.classList.remove('on');
+    }
+  });
+});
+show(0);
+
+</script>
+</body>
+</html>

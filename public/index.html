@@ -1,159 +1,115 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-900 text-slate-100 scroll-smooth">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI API Reviewer</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API Reviewer — Security review for API codebases</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="alternate icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="h-full flex flex-col font-sans antialiased">
+<body>
+<header>
+  <div class="w">
+    <a class="brand" href="/"><i></i>api/reviewer</a>
+    <nav><a href="/" class="cur">Home</a><a href="/how-it-works.html">How it works</a><a href="#scanner">Scanner</a></nav>
+    <div class="acts">
+      <span id="usage-badge" class="b s" style="display:none">Loading...</span>
+      <div id="auth-header"></div>
+    </div>
+  </div>
+</header>
 
-  <!-- Navigation -->
-  <header class="bg-slate-800 border-b border-slate-700 px-6 py-4 flex items-center justify-between">
-    <div class="flex items-center space-x-3">
-      <span class="p-2 bg-indigo-600 rounded-lg text-white font-bold text-xl">API</span>
+<main>
+  <div class="w">
+    <div class="hero">
       <div>
-        <h1 class="text-xl font-bold tracking-tight">AI API Reviewer</h1>
-        <p class="text-xs text-slate-400">Scan codebases & APIs for vulnerabilities & security flaws</p>
+        <p class="m kick mute">Static analysis · Node.js APIs</p>
+        <h1>Find the <u>holes</u> in your API before someone else does.</h1>
+        <p class="lead">Point it at a repository. It reads your routes as syntax trees, checks them against OWASP API rules, and hands back a score with line-level fixes.</p>
+        <div class="cta"><a class="b h" href="#scanner">Scan a repository →</a><a class="b" href="/how-it-works.html">How it works</a></div>
+      </div>
+      <div class="rep" aria-label="Example security report">
+        <div class="top m"><span>Report #0142</span><span>acme/orders-api</span></div>
+        <div class="sc">
+          <div class="n">62</div>
+          <div>
+            <div class="bar"><span>Auth</span><span style="--v:80%;--c:var(--grn)"></span><span>80</span></div>
+            <div class="bar"><span>Access ctl</span><span style="--v:41%;--c:var(--red)"></span><span>41</span></div>
+            <div class="bar"><span>Validation</span><span style="--v:66%;--c:var(--amb)"></span><span>66</span></div>
+            <div class="bar"><span>Rate limits</span><span style="--v:30%;--c:var(--red)"></span><span>30</span></div>
+          </div>
+        </div>
+        <div class="row"><span class="tg h">HIGH</span><span>No ownership check on GET /users/:id</span><span class="m mute">L12</span></div>
+        <div class="row"><span class="tg h">HIGH</span><span>/auth/login has no rate limit</span><span class="m mute">L48</span></div>
+        <div class="row"><span class="tg m">MED</span><span>req.body passed to Order.create() raw</span><span class="m mute">L91</span></div>
       </div>
     </div>
-    <div class="flex items-center space-x-4">
-      <div id="usage-badge" class="px-3 py-1 bg-slate-700 text-slate-300 text-sm rounded-full border border-slate-600 hidden sm:block">
-        Loading...
-      </div>
-      <div id="auth-header">
-        <!-- Auth state (user profile / login buttons) injected by app.js -->
+
+    <div class="strip">
+      <a href="/how-it-works.html"><span class="m mute">01</span><span class="ar">→</span><h3>See how it works</h3><p>Syntax trees, OWASP rules and a job queue, explained with real output.</p></a>
+      <a href="/how-it-works.html#pipeline"><span class="m mute">02</span><span class="ar">→</span><h3>Follow the pipeline</h3><p>From a GitHub URL to a prioritized fix list in three stages.</p></a>
+      <a href="#scanner"><span class="m mute">03</span><span class="ar">→</span><h3>Scan your repo</h3><p>Paste a public repository URL and get a scored report.</p></a>
+    </div>
+
+    <div class="facts">
+      <div><b>6</b><span class="m mute">Classes of API flaw detected</span></div>
+      <div><b>0–100</b><span class="m mute">Weighted security index</span></div>
+      <div><b>0</b><span class="m mute">Lines of your code executed</span></div>
+      <div><b>MIT</b><span class="m mute">Open source licence</span></div>
+    </div>
+  </div>
+
+  <section id="catches">
+    <div class="w">
+      <div class="sh"><p class="m mute">/ What it catches</p><h2>Six ways APIs leak, checked on every endpoint.</h2></div>
+      <div>
+        <div class="cat"><span class="m mute">01</span><h3>BOLA / IDOR</h3><p>Broken object-level authorization: a route that fetches a record by id without checking the caller owns it.</p></div>
+        <div class="cat"><span class="m mute">02</span><h3>Broken authentication</h3><p>Login, token and session handling that can be bypassed, guessed or left off a route entirely.</p></div>
+        <div class="cat"><span class="m mute">03</span><h3>Mass assignment</h3><p>Request bodies passed straight into database models, letting callers set fields they should never touch.</p></div>
+        <div class="cat"><span class="m mute">04</span><h3>Missing rate limits</h3><p>Endpoints with no throttling, open to brute force and denial-of-service abuse.</p></div>
+        <div class="cat"><span class="m mute">05</span><h3>BFLA</h3><p>Broken function-level authorization: admin or privileged actions reachable by ordinary users.</p></div>
+        <div class="cat"><span class="m mute">06</span><h3>Data exposure &amp; injection</h3><p>Responses that return more than they should, and unsanitized input that reaches queries or commands.</p></div>
       </div>
     </div>
-  </header>
+  </section>
 
-  <!-- Hero & Landing Section -->
-  <section class="border-b border-slate-800 bg-slate-900 px-6 py-12">
-    <div class="max-w-4xl mx-auto text-center space-y-4">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
-        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-        Automated AST & Security Static Analysis
-      </div>
-      <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white max-w-2xl mx-auto leading-snug">
-        Automated Security Review for API Codebases
-      </h2>
-      <p class="text-slate-400 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
-        Static code analysis for Node.js APIs. Detects OWASP API vulnerabilities, authentication gaps, and authorization flaws using Abstract Syntax Trees and LLM verification.
-      </p>
-      <div class="flex items-center justify-center gap-3 pt-2">
-        <a href="#scanner-tool" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-md transition-colors inline-flex items-center gap-1.5">
-          <span>Start Repository Scan</span>
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </a>
-        <a href="#how-it-works" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-md border border-slate-700 transition-colors">
-          Workflow
-        </a>
-      </div>
-
-      <!-- Feature Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-8 text-left">
-        <div class="bg-slate-800/50 border border-slate-700/70 rounded-lg p-4">
-          <div class="w-8 h-8 rounded bg-slate-700/60 text-indigo-400 flex items-center justify-center mb-2.5">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+  <section id="scanner">
+    <div class="w">
+      <div class="sh"><p class="m mute">/ Repository scanner</p><h2>Paste a public repo. Get a report.</h2></div>
+      <div class="scanner-grid">
+        <div id="pr-list"></div>
+        <div class="results-panel">
+          <div class="results-head">
+            <div>
+              <h3 id="active-pr-title">Ready to scan</h3>
+              <p id="active-pr-meta">Enter a GitHub repo URL and click Scan.</p>
+            </div>
+            <span id="score-pill" class="score-pill hidden">--/100</span>
           </div>
-          <h3 class="text-slate-100 text-sm font-semibold mb-1">AST Static Analysis</h3>
-          <p class="text-slate-400 text-xs leading-relaxed">Parses JavaScript syntax trees to identify routes, authorization middlewares, and request validation parameters without execution.</p>
-        </div>
-        <div class="bg-slate-800/50 border border-slate-700/70 rounded-lg p-4">
-          <div class="w-8 h-8 rounded bg-slate-700/60 text-indigo-400 flex items-center justify-center mb-2.5">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </div>
-          <h3 class="text-slate-100 text-sm font-semibold mb-1">Security Rule Verification</h3>
-          <p class="text-slate-400 text-xs leading-relaxed">Cross-references endpoints against OWASP API standards, flagging missing access controls and rate limits with line-level references.</p>
-        </div>
-        <div class="bg-slate-800/50 border border-slate-700/70 rounded-lg p-4">
-          <div class="w-8 h-8 rounded bg-slate-700/60 text-indigo-400 flex items-center justify-center mb-2.5">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
-          </div>
-          <h3 class="text-slate-100 text-sm font-semibold mb-1">Queue-Based Execution</h3>
-          <p class="text-slate-400 text-xs leading-relaxed">Redis-backed BullMQ workers process scans asynchronously, handling large repositories and webhooks reliably.</p>
+          <div id="findings-container" class="findings"><p class="e">// No scan results yet.</p></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- How It Works Section -->
-  <section id="how-it-works" class="border-b border-slate-800 bg-slate-950/40 px-6 py-8">
-    <div class="max-w-4xl mx-auto">
-      <h2 class="text-center text-lg font-semibold text-white mb-6 tracking-tight">Audit Pipeline</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div class="border-l-2 border-indigo-500/50 pl-3">
-          <span class="font-mono text-xs text-indigo-400 font-bold block mb-1">01 / Ingestion</span>
-          <h4 class="text-slate-200 text-sm font-medium mb-1">Repository Extraction</h4>
-          <p class="text-slate-400 text-xs leading-relaxed">Repository code is cloned or fetched via GitHub API and routed to the BullMQ scan queue.</p>
-        </div>
-        <div class="border-l-2 border-indigo-500/50 pl-3">
-          <span class="font-mono text-xs text-indigo-400 font-bold block mb-1">02 / Analysis</span>
-          <h4 class="text-slate-200 text-sm font-medium mb-1">AST & Model Evaluation</h4>
-          <p class="text-slate-400 text-xs leading-relaxed">Routes, controllers, and database models are parsed to identify architectural security weaknesses.</p>
-        </div>
-        <div class="border-l-2 border-indigo-500/50 pl-3">
-          <span class="font-mono text-xs text-indigo-400 font-bold block mb-1">03 / Reporting</span>
-          <h4 class="text-slate-200 text-sm font-medium mb-1">Score & Remediation</h4>
-          <p class="text-slate-400 text-xs leading-relaxed">Generates a weighted security index (0–100) with prioritized findings and recommended patches.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Scanner Section Header -->
-  <div id="scanner-tool" class="max-w-7xl w-full mx-auto px-6 pt-6 pb-1">
-    <h2 class="text-base font-semibold text-white tracking-tight">
-      Repository Scanner
-    </h2>
-    <p class="text-xs text-slate-400 mt-0.5">Enter a public repository URL to run the security pipeline.</p>
+  <div class="band">
+    <div class="w"><h2>Your first scan takes one URL.</h2><a class="b f" href="#scanner">Open the scanner →</a></div>
   </div>
+</main>
 
-  <!-- Main Content Grid -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+<footer><div class="w m"><span>api/reviewer · MIT License</span><span class="mute"><a href="https://github.com/vedant-nage/ai-api-reviewer" target="_blank" rel="noopener" style="border-bottom:1px solid">GitHub repo ↗</a> &nbsp; Node.js · Express · Groq · BullMQ · Redis · MongoDB</span></div></footer>
 
-    <!-- Left: Scan input / progress / summary -->
-    <section class="flex flex-col gap-4 h-[calc(100vh-140px)] overflow-y-auto">
-      <div id="pr-list">
-        <!-- renderScanForm() is injected here by app.js -->
-      </div>
-    </section>
-
-    <!-- Right: Findings panel -->
-    <section class="lg:col-span-2 bg-slate-800 rounded-xl border border-slate-700 p-5 flex flex-col h-[calc(100vh-140px)]">
-      <div id="findings-header" class="border-b border-slate-700 pb-4 mb-4 flex items-center justify-between">
-        <div>
-          <h2 id="active-pr-title" class="text-lg font-semibold text-slate-100">Ready to scan</h2>
-          <p id="active-pr-meta" class="text-sm text-slate-400">Enter a GitHub repo URL on the left and click Scan.</p>
-        </div>
-        <span id="score-pill" class="hidden px-4 py-1.5 rounded-full font-bold text-sm border">--/100</span>
-      </div>
-
-      <div id="findings-container" class="space-y-4 overflow-y-auto flex-1 pr-1">
-        <p class="text-slate-500 text-sm italic">No scan results yet.</p>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Footer -->
-  <footer class="border-t border-slate-800 bg-slate-950/80 px-6 py-6 mt-auto text-center text-xs text-slate-500">
-    <p>AI API Reviewer • Automated AST Security & LLM Vulnerability Analysis • Built with Node.js, Express, Groq, BullMQ & Redis</p>
-  </footer>
-
-  <!-- Auth Modal Dialog -->
-  <div id="auth-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-slate-800 border border-slate-700 w-full max-w-md rounded-xl p-6 shadow-2xl relative">
-      <button onclick="window.closeAuthModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200 text-lg">✕</button>
-      
-      <div id="auth-modal-content">
-        <!-- Modal content (login / signup form) dynamically injected -->
-      </div>
-    </div>
+<div id="auth-modal" class="auth-modal hidden">
+  <div class="auth-modal-card">
+    <button id="auth-modal-close" type="button" class="auth-modal-close" aria-label="Close">×</button>
+    <div id="auth-modal-content"></div>
   </div>
+</div>
 
-  <script type="module" src="js/app.js"></script>
+<script type="module" src="/js/app.js"></script>
 </body>
 </html>
