@@ -1,14 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta http-equiv="refresh" content="0; url=/#scanner">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scanner — API Reviewer</title>
-  <link rel="stylesheet" href="/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanner — API Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <p style="padding:24px;font-family:monospace">Opening repository scanner…</p>
-  <script>window.location.replace('/#scanner');</script>
+<header><div class="w">
+  <a class="brand" href="index.html"><i></i>api/reviewer</a>
+  <nav><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="scan.html" class=cur>Scanner</a></nav>
+  <div class="acts"><a class="b s" href="/login">Log in</a><a class="b s f" href="/signup">Sign up</a></div>
+</div></header>
+
+<div class="w">
+  <div class="pagehead">
+    <p class="m kick mute">Repository scanner</p>
+    <h1>Paste a public repo. Get a report.</h1>
+    <p class="lead">Enter any public GitHub repository URL to analyse its API code for security vulnerabilities and design issues.</p>
+  </div>
+</div>
+<section class="scan" style="margin-top:56px;border-bottom:2px solid var(--ink)"><div class="w">
+  <div style="height:56px"></div>
+  <form class="cmd" id="form">
+    <span>$ scan</span>
+    <input id="repo" type="url" placeholder="https://github.com/owner/repo" required aria-label="GitHub repository URL">
+    <button id="go" type="submit">Run scan</button>
+  </form>
+  <div class="res" id="res"><p class="e">// No scan results yet. Enter a GitHub repo URL and run a scan.</p></div>
+</div></section>
+
+<footer><div class="w m"><span>api/reviewer · MIT License</span><span class="mute"><a href="https://github.com/vedant-nage/ai-api-reviewer" target="_blank" rel="noopener" style="border-bottom:1px solid">GitHub repo ↗</a> &nbsp; Node.js · Express · Groq · BullMQ · Redis · MongoDB</span></div></footer>
+<script>
+
+// Set this to your Express scan route.
+// Expects: { score, findings: [{ severity, title, file, line, description }] }
+const SCAN_ENDPOINT='/api/scan';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const url=$('repo').value.trim(),b=$('go');
+  b.disabled=true;b.textContent='Scanning…';
+  $('res').innerHTML='<p class="e">// Running analysis on '+esc(url)+' …</p>';
+  try{
+    const r=await fetch(SCAN_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repoUrl:url,url})});
+    if(!r.ok)throw new Error('Server responded '+r.status);
+    const d=await r.json(),f=d.findings||[];
+    $('res').innerHTML='<div class="sc2"><b>'+esc(d.score??'–')+'</b><span class="m" style="color:#8b8c80">/ 100 security index</span></div>'+
+    (f.length?f.map(x=>'<div class="fd"><span class="m" style="color:'+(x.severity=='high'?'#ff7468':x.severity=='medium'?'#ffc43d':'#c9f23c')+'">'+esc(x.severity)+'</span><div><strong>'+esc(x.title)+'</strong><div class="d">'+esc(x.description)+'</div></div><span class="m" style="color:#8b8c80">'+esc(x.file||'')+(x.line?':'+esc(x.line):'')+'</span></div>').join(''):'<p class="e">// No findings.</p>');
+  }catch(err){
+    $('res').innerHTML='<p class="e">// '+esc(err.message)+'. Check that your API is running and SCAN_ENDPOINT is correct.</p>';
+  }finally{b.disabled=false;b.textContent='Run scan'}
+});
+</script>
 </body>
 </html>
