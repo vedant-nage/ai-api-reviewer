@@ -92,7 +92,7 @@ function parseCodeToAst(fileContent) {
       errorRecovery: true,
       plugins: BABEL_PARSER_PLUGINS
     });
-  } catch (err) {
+  } catch (_err) {
     return null;
   }
 }
@@ -202,7 +202,7 @@ function extractRelevantCodeBlocks(fileContent, maxCharLimit = 9000) {
     return combined.length > 0
       ? (combined.length > maxCharLimit ? combined.slice(0, maxCharLimit) : combined)
       : fileContent.slice(0, maxCharLimit);
-  } catch (err) {
+  } catch (_err) {
     return fileContent.slice(0, maxCharLimit);
   }
 }

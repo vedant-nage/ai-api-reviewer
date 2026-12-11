@@ -1,3 +1,5 @@
+const logger = require('../config/logger');
+
 /**
  * Keep-Alive Service for Render Free Tier
  *
@@ -22,14 +24,14 @@ function initKeepAlive() {
   // 14 minutes in milliseconds (Render sleep threshold is 15 minutes)
   const PING_INTERVAL_MS = 14 * 60 * 1000;
 
-  console.log(`[KeepAlive] Initialized. Pinging ${targetUrl} every 14 minutes to prevent Render spin-down.`);
+  logger.info({ targetUrl }, 'KeepAlive initialized; pinging /health every 14 minutes.');
 
   const intervalId = setInterval(async () => {
     try {
       const res = await fetch(targetUrl);
-      console.log(`[KeepAlive] Pinged ${targetUrl} — Status: ${res.status}`);
+      logger.info({ targetUrl, status: res.status }, 'KeepAlive ping succeeded.');
     } catch (err) {
-      console.warn(`[KeepAlive] Ping failed for ${targetUrl}:`, err.message);
+      logger.warn({ targetUrl, err }, 'KeepAlive ping failed.');
     }
   }, PING_INTERVAL_MS);
 

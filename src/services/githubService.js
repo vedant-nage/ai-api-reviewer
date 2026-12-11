@@ -1,5 +1,6 @@
 const { Octokit } = require('@octokit/rest');
 const env = require('../config/env');
+const logger = require('../config/logger');
 
 function getOctokit() {
   const token = env.GITHUB_TOKEN || process.env.GITHUB_TOKEN;
@@ -131,7 +132,7 @@ exports.getRepoFiles = async (owner, repo) => {
       capped
     };
   } catch (error) {
-    console.error(`[GitHub Service] getRepoFiles failed for ${owner}/${repo}: ${error.message}`);
+    logger.error({ err: error, owner, repo }, 'GitHub getRepoFiles failed.');
     throw error;
   }
 };
@@ -156,7 +157,7 @@ exports.getFileContent = async (owner, repo, filePath, fileSha) => {
       ? Buffer.from(data.content, 'base64').toString('utf-8')
       : data.content;
   } catch (error) {
-    console.error(`[GitHub Service] getFileContent failed for ${filePath}: ${error.message}`);
+    logger.error({ err: error, filePath }, 'GitHub getFileContent failed.');
     return null;
   }
 };
@@ -203,7 +204,7 @@ exports.getPRFiles = async (owner, repo, pullNumber) => {
 
     return fileDetails;
   } catch (error) {
-    console.error(`[GitHub Service] getPRFiles failed for ${owner}/${repo} #${pullNumber}: ${error.message}`);
+    logger.error({ err: error, owner, repo, pullNumber }, 'GitHub getPRFiles failed.');
     throw error;
   }
 };
@@ -233,6 +234,6 @@ exports.postPRReviewComments = async (owner, repo, pullNumber, commitSha, findin
       comments
     });
   } catch (error) {
-    console.error(`[GitHub Service] postPRReviewComments failed: ${error.message}`);
+    logger.error({ err: error, owner, repo, pullNumber }, 'GitHub postPRReviewComments failed.');
   }
 };

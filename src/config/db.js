@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const env = require('./env');
+const logger = require('./logger');
 
 const connectDB = async () => {
   try {
@@ -7,7 +8,7 @@ const connectDB = async () => {
 
     const conn = await mongoose.connect(mongoURI);
 
-    console.log(`[MongoDB Connected] Host: ${conn.connection.host}`);
+    logger.info({ host: conn.connection.host }, 'MongoDB connected.');
 
     // Drop legacy non-sparse index on githubOrgId if it exists in the database
     try {
@@ -16,17 +17,17 @@ const connectDB = async () => {
         const indexes = await conn.connection.db.collection('organizations').indexes();
         const legacyIndex = indexes.find(idx => idx.name === 'githubOrgId_1');
         if (legacyIndex && !legacyIndex.sparse) {
-          console.log('[MongoDB] Dropping legacy non-sparse githubOrgId_1 index...');
+          logger.info('Dropping legacy non-sparse githubOrgId_1 index...');
           await conn.connection.db.collection('organizations').dropIndex('githubOrgId_1');
-          console.log('[MongoDB] Successfully dropped legacy githubOrgId_1 index.');
+          logger.info('Successfully dropped legacy githubOrgId_1 index.');
         }
       }
     } catch (indexErr) {
-      console.warn('[MongoDB Index Cleanup]', indexErr.message);
+      logger.warn({ err: indexErr }, 'MongoDB index cleanup warning.');
     }
     return conn;
   } catch (error) {
-    console.error(`[MongoDB Connection Error] ${error.message}`);
+    logger.error({ err: error }, 'MongoDB connection error.');
     if (env.isProd) {
       process.exit(1);
     }

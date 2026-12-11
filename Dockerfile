@@ -1,16 +1,15 @@
 # ==========================================
-# Stage 1: Dependency Builder
+# Stage 1: Production Dependencies
 # ==========================================
-FROM node:20-alpine AS builder
+FROM node:20-alpine AS deps
 
 WORKDIR /usr/src/app
 
-# Install dependencies using lockfile
 COPY package.json package-lock.json ./
-RUN npm ci --only=production --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 # ==========================================
-# Stage 2: Production Minimal Runtime
+# Stage 2: Slim Production Runtime
 # ==========================================
 FROM node:20-alpine AS runner
 
@@ -19,15 +18,17 @@ WORKDIR /usr/src/app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# Security: Run as unprivileged node user
-USER node
-
-# Copy production node_modules and application code with proper ownership
-COPY --chown=node:node --from=builder /usr/src/app/node_modules ./node_modules
+COPY --chown=node:node --from=deps /usr/src/app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --chown=node:node src/ ./src
 COPY --chown=node:node public/ ./public
 
+# Run as non-root user
+USER node
+
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "const port = process.env.PORT || 3000; fetch('http://127.0.0.1:' + port + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "src/server.js"]

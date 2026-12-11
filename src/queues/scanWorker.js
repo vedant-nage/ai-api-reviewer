@@ -1,5 +1,6 @@
 const { Worker } = require('bullmq');
 const redisConnection = require('../config/redis');
+const logger = require('../config/logger');
 const Organization = require('../models/Organization');
 const RepoScan = require('../models/RepoScan');
 const ScanFinding = require('../models/ScanFinding');
@@ -34,14 +35,14 @@ const worker = new Worker(
   'scan-queue',
   async (job) => {
     const { name, data } = job;
-    console.log(`[ScanWorker] Processing job #${job.id} (${name})`);
+    logger.info({ jobId: job.id, jobName: name }, 'Processing scan job.');
 
     // ==========================================
     // Flow 1: Webhook PR Analysis
     // ==========================================
     if (name === 'analyze-pr') {
       const { orgId, githubOrgId, repoOwner, repoName, prNumber, headSha } = data;
-      console.log(`[PRWorker] Analysing PR #${prNumber} on ${repoOwner}/${repoName}...`);
+      logger.info({ jobId: job.id, prNumber, repoOwner, repoName }, 'Analysing pull request.');
 
       const files = await githubService.getPRFiles(repoOwner, repoName, prNumber);
       const allFindings = [];
@@ -80,7 +81,10 @@ const worker = new Worker(
         await Organization.findByIdAndUpdate(orgId, { $inc: { scansUsedThisMonth: 1 } });
       }
 
-      console.log(`[PRWorker] PR #${prNumber} completed with ${allFindings.length} findings.`);
+      logger.info(
+        { jobId: job.id, prNumber, repoOwner, repoName, findingsCount: allFindings.length },
+        'PR analysis completed.'
+      );
       return { success: true, findingsCount: allFindings.length };
     }
 
@@ -89,7 +93,7 @@ const worker = new Worker(
     // ==========================================
     if (name === 'analyze-repo') {
       const { scanId, userId, orgId, owner, repo } = data;
-      console.log(`[RepoWorker] Starting background scan ${scanId} for ${owner}/${repo}...`);
+      logger.info({ jobId: job.id, scanId, owner, repo }, 'Starting background repository scan.');
 
       try {
         await RepoScan.findByIdAndUpdate(scanId, {
@@ -168,10 +172,13 @@ const worker = new Worker(
           completedAt: new Date()
         });
 
-        console.log(`[RepoWorker] Completed scan ${scanId}: ${allFindings.length} findings, score: ${qualityScore}`);
+        logger.info(
+          { jobId: job.id, scanId, findingsCount: allFindings.length, qualityScore },
+          'Repository scan completed.'
+        );
         return { success: true, scanId, findingsCount: allFindings.length, qualityScore };
       } catch (scanErr) {
-        console.error(`[RepoWorker] Scan failed for ${scanId}: ${scanErr.message}`);
+        logger.error({ err: scanErr, jobId: job.id, scanId }, 'Repository scan failed.');
         await RepoScan.findByIdAndUpdate(scanId, {
           status: 'failed',
           errorMessage: scanErr.message || 'Scan failed during analysis.',
@@ -181,7 +188,7 @@ const worker = new Worker(
       }
     }
 
-    console.warn(`[ScanWorker] Unknown job name: ${name}`);
+    logger.warn({ jobId: job.id, jobName: name }, 'Unknown job name received by ScanWorker.');
     return { ignored: true };
   },
   {
@@ -191,11 +198,11 @@ const worker = new Worker(
 );
 
 worker.on('failed', (job, err) => {
-  console.error(`[ScanWorker] Job ${job?.id} (${job?.name}) failed: ${err.message}`);
+  logger.error({ err, jobId: job?.id, jobName: job?.name }, 'ScanWorker job failed.');
 });
 
 worker.on('completed', (job) => {
-  console.log(`[ScanWorker] Job ${job?.id} (${job?.name}) finished successfully.`);
+  logger.info({ jobId: job?.id, jobName: job?.name }, 'ScanWorker job completed.');
 });
 
 module.exports = worker;

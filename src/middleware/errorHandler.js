@@ -1,11 +1,16 @@
 const env = require('../config/env');
+const logger = require('../config/logger');
 
 /**
  * Centralized Express Error Handling Middleware.
  * Sanitizes error output to prevent internal stack trace leakage in production.
  */
-function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
-  console.error(`[Error Handler] ${req.method} ${req.originalUrl}:`, err);
+function errorHandler(err, req, res, _next) {
+  const reqLogger = req.log || logger;
+  reqLogger.error(
+    { err, method: req.method, url: req.originalUrl },
+    'Unhandled request error'
+  );
 
   // Mongoose Validation Error
   if (err.name === 'ValidationError') {

@@ -1,5 +1,6 @@
 const Redis = require('ioredis');
 const env = require('./env');
+const logger = require('./logger');
 
 const isTest = process.env.NODE_ENV === 'test';
 
@@ -19,11 +20,11 @@ const redisConnection = env.REDIS_URL
 
 if (!isTest) {
   redisConnection.connect().catch((err) => {
-    console.warn('[Redis Initial Connect Note]', err.message);
+    logger.warn({ err }, 'Redis initial connection failed.');
   });
 
-  redisConnection.on('connect', () => console.log('[Redis] Connected successfully.'));
-  redisConnection.on('error', (err) => console.error('[Redis Connection Error]', err.message));
+  redisConnection.on('connect', () => logger.info('Redis connected successfully.'));
+  redisConnection.on('error', (err) => logger.error({ err }, 'Redis connection error.'));
 }
 
 module.exports = redisConnection;

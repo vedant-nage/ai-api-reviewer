@@ -191,7 +191,7 @@ exports.logout = (req, res) => {
 /**
  * GET /api/v1/auth/me
  */
-exports.getMe = async (req, res, next) => {
+exports.getMe = async (req, res, _next) => {
   const token =
     req.cookies?.token ||
     req.cookies?.jwt ||
@@ -252,7 +252,7 @@ exports.getMe = async (req, res, next) => {
         name: org.name
       }
     });
-  } catch (error) {
+  } catch (_error) {
     res.clearCookie(COOKIE_NAME);
     return res.status(401).json({
       success: false,

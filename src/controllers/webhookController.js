@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const env = require('../config/env');
+const logger = require('../config/logger');
 const Organization = require('../models/Organization');
 const { scanQueue } = require('../queues/scanQueue');
 
@@ -14,7 +15,7 @@ function verifyGitHubSignature(req, secret) {
   if (!secret) {
     // If webhook secret is not configured in development, warn and bypass
     if (!env.isProd) {
-      console.warn('[Webhook Warning] GITHUB_WEBHOOK_SECRET is not configured. Skipping HMAC validation in development.');
+      logger.warn('GITHUB_WEBHOOK_SECRET is not configured; skipping HMAC validation in development.');
       return true;
     }
     return false;
@@ -127,7 +128,10 @@ exports.handleGitHubWebhook = async (req, res, next) => {
     }
 
     if (org.scansUsedThisMonth >= org.monthlyScanLimit) {
-      console.warn(`[Webhook Quota] Organization '${org.name}' exceeded monthly scan limit (${org.scansUsedThisMonth}/${org.monthlyScanLimit}).`);
+      logger.warn(
+        { orgName: org.name, scansUsedThisMonth: org.scansUsedThisMonth, monthlyScanLimit: org.monthlyScanLimit },
+        'Organization exceeded monthly scan quota limit.'
+      );
       return res.status(429).json({
         success: false,
         error: 'Monthly scan quota limit reached for this organization.'

@@ -1,5 +1,6 @@
 const Groq = require('groq-sdk');
 const env = require('../config/env');
+const logger = require('../config/logger');
 const { AnalysisResponseSchema } = require('../schemas/analysisSchema');
 
 const MAX_CHARS = 9000;
@@ -50,7 +51,11 @@ function parseAndValidateResponse(raw, filePath) {
 
   let jsonCandidate = null;
 
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
+  // If the response starts with an array (e.g. [{...}, {...}]), treat it as an array of issues.
+  // Checking braces first would slice out invalid JSON from inside the array.
+  const startsWithArray = firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace);
+
+  if (!startsWithArray && firstBrace !== -1 && lastBrace > firstBrace) {
     jsonCandidate = cleaned.slice(firstBrace, lastBrace + 1);
   } else if (firstBracket !== -1 && lastBracket > firstBracket) {
     const arrayStr = cleaned.slice(firstBracket, lastBracket + 1);
@@ -61,13 +66,13 @@ function parseAndValidateResponse(raw, filePath) {
         score: Math.max(0, 100 - parsedArray.length * 10),
         issues: parsedArray
       });
-    } catch (e) {
+    } catch (_e) {
       jsonCandidate = null;
     }
   }
 
   if (!jsonCandidate) {
-    console.warn(`[Groq Service] ${filePath}: No valid JSON structure found in response.`);
+    logger.warn({ filePath }, 'Groq response contained no valid JSON structure.');
     return {
       summary: 'Unable to parse structured analysis findings.',
       score: 100,
@@ -103,14 +108,14 @@ function parseAndValidateResponse(raw, filePath) {
       return validated.data;
     }
 
-    console.warn(`[Groq Zod Validation Warning] ${filePath}:`, validated.error.issues);
+    logger.warn({ filePath, issues: validated.error.issues }, 'Groq Zod validation fallback triggered.');
     return {
       summary: normalized.summary || 'Analysis completed with validation fallbacks.',
       score: typeof normalized.score === 'number' ? normalized.score : 100,
       issues: Array.isArray(normalized.issues) ? normalized.issues : []
     };
   } catch (parseErr) {
-    console.error(`[Groq Parse Error] ${filePath}: ${parseErr.message}`);
+    logger.error({ err: parseErr, filePath }, 'Error parsing Groq analysis response.');
     return {
       summary: 'Error parsing code analysis response.',
       score: 100,
@@ -217,7 +222,10 @@ async function analyzeCode(filePath, codeSnippet) {
     const raw = response.choices?.[0]?.message?.content || '';
     return parseAndValidateResponse(raw, filePath);
   } catch (primaryErr) {
-    console.warn(`[Groq Primary Model Error] ${filePath} (${PRIMARY_MODEL}): ${primaryErr.message}. Retrying with fallback model (${FALLBACK_MODEL})...`);
+    logger.warn(
+      { err: primaryErr, filePath, primaryModel: PRIMARY_MODEL, fallbackModel: FALLBACK_MODEL },
+      'Groq primary model failed; retrying with fallback model.'
+    );
 
     // Automatic fallback to groq/compound-mini
     try {
@@ -241,7 +249,7 @@ async function analyzeCode(filePath, codeSnippet) {
       const fallbackRaw = fallbackResponse.choices?.[0]?.message?.content || '';
       return parseAndValidateResponse(fallbackRaw, filePath);
     } catch (fallbackErr) {
-      console.error(`[Groq Fallback Error] ${filePath}: ${fallbackErr.message}`);
+      logger.error({ err: fallbackErr, filePath, fallbackModel: FALLBACK_MODEL }, 'Groq fallback model failed.');
       return {
         summary: `Groq analysis failed: ${fallbackErr.message}`,
         score: 100,

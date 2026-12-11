@@ -8,6 +8,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 function validateEnv() {
   const NODE_ENV = process.env.NODE_ENV || 'development';
   const isProd = NODE_ENV === 'production';
+  const isTest = NODE_ENV === 'test';
 
   // JWT Secret validation: Enforce presence, prevent hardcoded weak defaults
   const JWT_SECRET = process.env.JWT_SECRET;
@@ -26,6 +27,8 @@ function validateEnv() {
   return {
     NODE_ENV,
     isProd,
+    isTest,
+    LOG_LEVEL: process.env.LOG_LEVEL || (isTest ? 'silent' : 'info'),
     PORT: parseInt(process.env.PORT, 10) || 3000,
     MONGODB_URI: process.env.MONGODB_URI || 'mongodb://localhost:27017/ai-api-reviewer-db',
     REDIS_URL: process.env.REDIS_URL || '',

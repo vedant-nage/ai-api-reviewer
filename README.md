@@ -1,4 +1,6 @@
-﻿# AI API Reviewer & Security Scanner
+# AI API Reviewer & Security Scanner
+
+[![CI/CD Pipeline](https://github.com/vedant-nage/ai-api-reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/vedant-nage/ai-api-reviewer/actions/workflows/ci.yml)
 
 An enterprise-grade, AI-assisted security and API review tool that analyzes backend codebases, parses route ASTs, and leverages Groq LLMs (such as Qwen 2.5) to detect vulnerabilities, IDOR risks, broken authentication, sensitive data leakage, and OWASP API Top 10 issues.
 
@@ -26,7 +28,7 @@ An enterprise-grade, AI-assisted security and API review tool that analyzes back
 ai-api-reviewer/
 ├── public/                # Frontend dashboard (HTML/CSS/JS)
 ├── src/
-│   ├── config/            # DB, Redis, and Environment configurations
+│   ├── config/            # DB, Redis, Logger, and Environment configurations
 │   ├── controllers/       # Auth, Dashboard, Repo, and Webhook controllers
 │   ├── middleware/        # JWT auth, error handlers, rate limiters
 │   ├── models/            # Mongoose schemas (User, Org, RepoScan, ScanFinding)
@@ -34,9 +36,10 @@ ai-api-reviewer/
 │   ├── routes/            # Express route handlers
 │   ├── schemas/           # Zod validation schemas
 │   ├── services/          # AST parser, GitHub API, Groq LLM services
-│   └── server.js          # Express app entry point
+│   ├── app.js             # Express application setup (middleware & routes)
+│   └── server.js          # HTTP server, worker startup & graceful shutdown
 ├── tests/                 # Jest integration and unit tests
-├── Dockerfile             # Container image definition
+├── Dockerfile             # Multi-stage non-root container image definition
 └── docker-compose.yml     # Multi-container orchestration (App, MongoDB, Redis)
 ```
 
@@ -78,9 +81,11 @@ cp .env.example .env
 ```env
 PORT=3000
 NODE_ENV=development
+LOG_LEVEL=info
 MONGODB_URI=mongodb://localhost:27017/ai-api-reviewer-db
 REDIS_HOST=localhost
 REDIS_PORT=6379
+REDIS_URL=
 JWT_SECRET=your_super_secret_jwt_key
 GITHUB_TOKEN=your_github_token
 GROQ_API_KEY=your_groq_api_key
@@ -90,7 +95,7 @@ GROQ_MODEL=qwen/qwen3.8-27b
 ### 4. Run with Docker Compose (Recommended)
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 ### 5. Or Run Locally
@@ -105,11 +110,74 @@ npm run dev
 
 ---
 
-##  Running Tests
+## Running Tests
 
 ```bash
 npm test
 ```
+
+---
+
+## DevOps & CI/CD
+
+### Pipeline Architecture
+
+Every `push` and `pull_request` to `main` triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+```text
+  push / pull_request (main)
+           │
+     ┌─────┴──────────────────┐
+     ▼                        ▼
+[1. lint]                [2. test]
+ • ESLint                 • MongoDB 7 & Redis 7 services
+ • npm audit (high/crit)  • Jest test suite (npm test)
+     └─────┬──────────────────┘
+           ▼
+   [3. docker-build]
+    • Multi-stage node:20-alpine build (non-root `node` user)
+    • Trivy image scan (fails on HIGH / CRITICAL CVEs)
+    • Container smoke test against GET /health
+    • On push to main: push to ghcr.io/<owner>/<repo>:<sha> & :latest
+           │ (push to main only)
+           ▼
+   [4. deploy]
+    • POST to RENDER_DEPLOY_HOOK_URL to trigger Render rollout
+```
+
+### Running with Docker Compose
+
+1. Create `.env` from `.env.example` and set a strong `JWT_SECRET`:
+   ```bash
+   cp .env.example .env
+   ```
+2. Build and start all services (`app`, `mongo`, `redis` with healthchecks, `condition: service_healthy`, `unless-stopped` restart policies, and named volumes `api-reviewer-mongo-data` and `api-reviewer-redis-data`):
+   ```bash
+   docker compose up --build -d
+   ```
+3. Verify `/health` and inspect structured JSON logs:
+   ```bash
+   curl -i http://localhost:3000/health
+   docker compose logs -f app
+   ```
+4. Shut down cleanly (triggers `SIGTERM` graceful shutdown for HTTP server, BullMQ worker, MongoDB, and Redis):
+   ```bash
+   docker compose down
+   ```
+
+### Observability & Graceful Shutdown
+
+- **`GET /health` & `GET /api/v1/health`**: Actively pings MongoDB and Redis (with a 1.5s timeout). Returns HTTP `200` (`{ "status": "ok", ... }`) when both are reachable, or HTTP `503` (`{ "status": "unhealthy", ... }`) when either dependency is down.
+- **Structured Logging**: Powered by `pino` and `pino-http` (controlled via `LOG_LEVEL`), emitting JSON logs with automatic redaction of `Authorization` and `Cookie` headers.
+- **Graceful Shutdown**: On `SIGTERM` or `SIGINT`, the server stops accepting new HTTP connections, drains active BullMQ worker jobs, and closes MongoDB and Redis connections cleanly.
+
+### Required GitHub Secrets & Repository Settings
+
+| Secret / Setting | Purpose | Where to Configure |
+| --- | --- | --- |
+| `RENDER_DEPLOY_HOOK_URL` | Triggers a Render service deployment after `main` build & push passes | GitHub Repo → **Settings → Secrets and variables → Actions** |
+| `GITHUB_TOKEN` (built-in) | Authenticates to `ghcr.io` using `packages: write` workflow permission | Provided automatically by GitHub Actions |
+| Workflow permissions | Allows pushing container images to GHCR | GitHub Repo → **Settings → Actions → General → Workflow permissions** |
 
 ---
 
