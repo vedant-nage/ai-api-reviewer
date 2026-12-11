@@ -23,6 +23,9 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node src/ ./src
 COPY --chown=node:node public/ ./public
 
+# npm is only needed in the dependency stage; omit it from the runtime image.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 # Run as non-root user
 USER node
 
