@@ -14,7 +14,7 @@
     "@babel/traverse": "^7.29.8",
     "@octokit/rest": "^20.1.2",
     "bcryptjs": "^3.0.3",
-    "bullmq": "^5.81.3",
+    "bullmq": "^6.7.13",
     "connect-mongo": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
