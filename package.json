@@ -12,7 +12,7 @@
   "dependencies": {
     "@babel/parser": "^7.29.8",
     "@babel/traverse": "^7.29.8",
-    "@octokit/rest": "^20.1.2",
+    "@octokit/rest": "^22.0.1",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.81.3",
     "connect-mongo": "^6.0.0",
