@@ -1,7 +1,7 @@
 # ==========================================
 # Stage 1: Production Dependencies
 # ==========================================
-FROM node:22-bookworm-slim AS deps
+FROM node:26-bookworm-slim AS deps
 
 WORKDIR /usr/src/app
 
