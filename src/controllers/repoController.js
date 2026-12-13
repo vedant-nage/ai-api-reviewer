@@ -1,8 +1,11 @@
 const mongoose = require('mongoose');
 const RepoScan = require('../models/RepoScan');
 const Organization = require('../models/Organization');
+const User = require('../models/User');
 const githubService = require('../services/githubService');
 const { scanQueue } = require('../queues/scanQueue');
+
+const ONE_SCAN_LIMIT_ERROR = 'Scan limit exceeded: your account has already used its one repository scan.';
 
 /**
  * POST /api/v1/repo/scan
@@ -33,6 +36,30 @@ exports.scanRepo = async (req, res, next) => {
     }
 
     const userId = req.user?.userId;
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized: User not identified.'
+      });
+    }
+
+    const previousScan = await RepoScan.exists({ userId });
+    if (previousScan) {
+      await User.updateOne({ _id: userId }, { $set: { hasUsedScan: true } });
+      return res.status(429).json({
+        success: false,
+        error: ONE_SCAN_LIMIT_ERROR
+      });
+    }
+
+    const userHasUsedScan = await User.exists({ _id: userId, hasUsedScan: true });
+    if (userHasUsedScan) {
+      return res.status(429).json({
+        success: false,
+        error: ONE_SCAN_LIMIT_ERROR
+      });
+    }
+
     let orgId = req.user?.orgId;
 
     // Resolve or verify organization quota
@@ -56,6 +83,19 @@ exports.scanRepo = async (req, res, next) => {
       return res.status(429).json({
         success: false,
         error: `Monthly scan quota limit reached (${org.scansUsedThisMonth}/${org.monthlyScanLimit}). Please upgrade your plan.`
+      });
+    }
+
+    // Atomically reserve the account's one scan so concurrent requests cannot bypass the limit.
+    const scanClaim = await User.findOneAndUpdate(
+      { _id: userId, hasUsedScan: { $ne: true } },
+      { $set: { hasUsedScan: true } },
+      { new: true }
+    );
+    if (!scanClaim) {
+      return res.status(429).json({
+        success: false,
+        error: ONE_SCAN_LIMIT_ERROR
       });
     }
 

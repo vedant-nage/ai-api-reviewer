@@ -20,6 +20,11 @@ const userSchema = new mongoose.Schema({
     ref: 'Organization',
     index: true
   },
+  hasUsedScan: {
+    type: Boolean,
+    default: false,
+    select: false
+  },
   createdAt: {
     type: Date,
     default: Date.now
