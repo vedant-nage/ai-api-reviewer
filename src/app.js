@@ -95,6 +95,10 @@ app.use('/api/v1/repo', repoRoutes);
 app.use('/api/v1', dashboardRoutes);
 app.use('/api/v1', webhookRoutes);
 
+app.get(['/login', '/signup'], (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/auth.html'));
+});
+
 // SPA fallback
 app.get('*', (req, res) => {
   res.sendFile(

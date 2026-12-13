@@ -84,6 +84,14 @@ describe('Health API', () => {
     expect(response.body.status).toBe('ok');
   });
 
+  test.each(['/login', '/signup'])('GET %s serves the authentication form', async (path) => {
+    const response = await request(app).get(path);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('text/html');
+    expect(response.text).toContain('id="auth-form"');
+  });
+
   test('GET /health returns 503 when MongoDB is disconnected', async () => {
     mockHealthyDependencies();
     Object.defineProperty(mongoose.connection, 'readyState', {

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account — API Reviewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header><div class="w">
+  <a class="brand" href="/"><i></i>api/reviewer</a>
+  <nav><a href="/">Home</a><a href="/how-it-works.html">How it works</a><a href="/scan.html">Scanner</a></nav>
+</div></header>
+
+<main class="w auth-layout">
+  <div class="auth-intro">
+    <p class="m kick mute">API Reviewer account</p>
+    <h1 id="auth-title">Log in.</h1>
+    <p class="lead" id="auth-description">Log in with your email and password to continue to your security scans.</p>
+    <p class="m mute">Your password is hashed before it is stored.</p>
+  </div>
+
+  <section class="auth-card" aria-labelledby="auth-title">
+    <form id="auth-form">
+      <label for="auth-email">Email address</label>
+      <input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+
+      <label for="auth-password">Password</label>
+      <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required>
+
+      <p id="auth-error" class="auth-message" role="alert" hidden></p>
+
+      <button id="auth-submit" class="b f" type="submit">Log in</button>
+    </form>
+    <p class="auth-switch"><span id="auth-switch-copy">New here?</span> <a id="auth-switch-link" href="/signup">Create an account</a></p>
+  </section>
+</main>
+
+<footer><div class="w m"><span>api/reviewer · MIT License</span><a class="mute" href="/">Back to home</a></div></footer>
+<script type="module" src="/js/auth-page.js"></script>
+</body>
+</html>
