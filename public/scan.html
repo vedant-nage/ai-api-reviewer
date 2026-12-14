@@ -29,7 +29,7 @@
     <input id="repo" type="url" placeholder="https://github.com/owner/repo" required aria-label="GitHub repository URL">
     <button id="go" type="submit">Run scan</button>
   </form>
-  <div class="res" id="res"><p class="e">// No scan results yet. Enter a GitHub repo URL and run a scan.</p></div>
+  <div class="res" id="res" aria-live="polite"><p class="e">// No scan results yet. Enter a GitHub repo URL and run a scan.</p></div>
 </div></section>
 
 <footer><div class="w m"><span>api/reviewer · MIT License</span><span class="mute"><a href="https://github.com/vedant-nage/ai-api-reviewer" target="_blank" rel="noopener" style="border-bottom:1px solid">GitHub repo ↗</a> &nbsp; Node.js · Express · Groq · BullMQ · Redis · MongoDB</span></div></footer>
@@ -39,21 +39,62 @@ const SCAN_ENDPOINT='/api/v1/repo/scan';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-$('form').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const url=$('repo').value.trim(),b=$('go');
-  b.disabled=true;b.textContent='Scanning…';
-  $('res').innerHTML='<p class="e">// Running analysis on '+esc(url)+' …</p>';
+const output=$('res'), button=$('go');
+async function read(url,options={}){
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||'Server responded '+response.status);
+  return data;
+}
+
+async function track(id){
+  const key=encodeURIComponent(id);
+  for(let attempt=0;attempt<180;attempt++){
+    const s=await read(SCAN_ENDPOINT+'/'+key+'/status');
+    if(s.status==='failed') throw new Error(s.errorMessage||'Analysis failed.');
+    if(s.status==='completed'){
+      const report=await read('/api/v1/scans/'+key+'/findings');
+      output.innerHTML='<h2>Scan complete</h2><p>'+esc(s.scannedFiles)+' files scanned · '+
+        esc(report.findings.length)+' findings · Score '+esc(s.qualityScore??'—')+'</p>'+
+        (s.capped?'<p>File limit reached. Only part of this repository was scanned.</p>':'')+
+        '<p>'+esc(report.scan.summary)+'</p>'+
+        report.findings.map(f=>'<details><summary>'+esc(f.severity)+' · '+esc(f.title||f.category)+
+          '</summary><p>'+esc(f.filePath)+':'+esc(f.lineNumber)+'</p><p>'+esc(f.description)+
+          '</p><pre style="white-space:pre-wrap">'+esc(f.suggestedFix)+'</pre></details>').join('');
+      return;
+    }
+    output.textContent='Scan '+s.status+' · '+(s.scannedFiles||0)+' / '+(s.totalFiles||'…')+' files';
+    await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  throw new Error('Still processing. Refresh this page to resume tracking.');
+}
+
+async function run(id){
+  if(id) $('repo').required=false;
+  button.disabled=true;
+  button.textContent='Scanning…';
+  output.textContent='Checking scan…';
   try{
-    const r=await fetch(SCAN_ENDPOINT,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({repoUrl:url})});
-    const d=await r.json();
-    if(!r.ok)throw new Error(d.error||'Server responded '+r.status);
-    $('res').innerHTML='<p class="e">// '+esc(d.message||'Repository scan queued successfully.')+'</p>'+
-    (d.scanId?'<p class="m">scan id: '+esc(d.scanId)+'</p>':'');
+    if(!id){
+      const data=await read(SCAN_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({repoUrl:$('repo').value.trim()})});
+      if(!data.scanId) throw new Error('Missing scan ID.');
+      id=data.scanId;
+      $('repo').required=false;
+      history.replaceState(null,'','?scanId='+encodeURIComponent(id));
+    }
+    await track(id);
   }catch(err){
-    $('res').innerHTML='<p class="e">// '+esc(err.message||'Unable to submit scan.')+'</p>';
-  }finally{b.disabled=false;b.textContent='Run scan'}
-});
+    output.textContent=err.message||'Unable to load scan.';
+    if(id) output.innerHTML+=' <a href="?scanId='+encodeURIComponent(id)+'">Check status again</a>';
+  }finally{
+    button.disabled=false;
+    button.textContent=id?'Refresh report':'Run scan';
+  }
+}
+const currentId=()=>new URLSearchParams(location.search).get('scanId');
+$('form').addEventListener('submit',e=>{e.preventDefault();run(currentId());});
+if(currentId()) run(currentId());
 </script>
 </body>
 </html>

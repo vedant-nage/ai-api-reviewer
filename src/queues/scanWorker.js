@@ -96,9 +96,9 @@ const worker = new Worker(
       logger.info({ jobId: job.id, scanId, owner, repo }, 'Starting background repository scan.');
 
       try {
-        await RepoScan.findByIdAndUpdate(scanId, {
-          status: 'fetching'
-        });
+        // A timed-out enqueue can reach Redis after the API cancelled the scan.
+        const claimed = await RepoScan.findByIdAndUpdate(scanId, { status: 'fetching' });
+        if (!claimed) return { cancelled: true };
 
         const {
           files,
@@ -180,9 +180,9 @@ const worker = new Worker(
       } catch (scanErr) {
         logger.error({ err: scanErr, jobId: job.id, scanId }, 'Repository scan failed.');
         await RepoScan.findByIdAndUpdate(scanId, {
-          status: 'failed',
+          status: job.attemptsMade + 1 < (job.opts?.attempts || 1) ? 'queued' : 'failed',
           errorMessage: scanErr.message || 'Scan failed during analysis.',
-          completedAt: new Date()
+          completedAt: job.attemptsMade + 1 < (job.opts?.attempts || 1) ? null : new Date()
         });
         throw scanErr;
       }

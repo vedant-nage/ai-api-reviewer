@@ -45,7 +45,6 @@ exports.scanRepo = async (req, res, next) => {
 
     const previousScan = await RepoScan.exists({ userId });
     if (previousScan) {
-      await User.updateOne({ _id: userId }, { $set: { hasUsedScan: true } });
       return res.status(429).json({
         success: false,
         error: ONE_SCAN_LIMIT_ERROR
@@ -99,30 +98,57 @@ exports.scanRepo = async (req, res, next) => {
       });
     }
 
-    // Atomically increment quota
-    await Organization.findByIdAndUpdate(org._id, {
-      $inc: { scansUsedThisMonth: 1 }
-    });
+    let reserved = false;
+    let scan;
+    try {
+      const slot = await Organization.findOneAndUpdate(
+        { _id: org._id, $expr: { $lt: ['$scansUsedThisMonth', '$monthlyScanLimit'] } },
+        { $inc: { scansUsedThisMonth: 1 } }
+      );
+      if (!slot) {
+        await User.updateOne({ _id: userId }, { $set: { hasUsedScan: false } });
+        return res.status(429).json({ success: false, error: 'Monthly scan quota reached.' });
+      }
+      reserved = true;
+      scan = await RepoScan.create({
+        userId: new mongoose.Types.ObjectId(userId),
+        orgId: org._id, repoUrl, owner, repo, status: 'queued'
+      });
 
-    // Create scan record in DB
-    const scan = await RepoScan.create({
-      userId: new mongoose.Types.ObjectId(userId),
-      orgId: org._id,
-      repoUrl,
-      owner,
-      repo,
-      status: 'queued'
-    });
-
-    // Enqueue to background BullMQ worker
-    await scanQueue.add('analyze-repo', {
-      scanId: scan._id.toString(),
-      userId: userId.toString(),
-      orgId: org._id.toString(),
-      owner,
-      repo,
-      repoUrl
-    });
+      const scanId = scan._id.toString();
+      let timer;
+      try {
+        await Promise.race([
+          scanQueue.add('analyze-repo', {
+            scanId, userId: userId.toString(), orgId: org._id.toString(), owner, repo, repoUrl
+          }, { jobId: scanId }),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Scan queue timed out')), 10000);
+          })
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      // Either the worker claimed the record or we can safely cancel it.
+      const cancelled = !scan || await RepoScan.findOneAndDelete({
+        _id: scan._id, userId, status: 'queued'
+      });
+      if (cancelled) {
+        try {
+          if (reserved) {
+            await Organization.updateOne(
+              { _id: org._id, scansUsedThisMonth: { $gt: 0 } },
+              { $inc: { scansUsedThisMonth: -1 } }
+            );
+          }
+        } finally {
+          await User.updateOne({ _id: userId }, { $set: { hasUsedScan: false } });
+        }
+        if (!scan) throw err;
+        return res.status(503).json({ success: false, error: 'Queue unavailable. Please retry.' });
+      }
+    }
 
     return res.status(202).json({
       success: true,
