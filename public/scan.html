@@ -7,12 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="icon" type="image/svg+xml" href="/reviewer.svg">
+<script defer src="/account.js"></script>
 </head>
 <body>
 <header><div class="w">
-  <a class="brand" href="index.html"><i></i>api/reviewer</a>
+  <a class="brand" href="index.html"><img src="/reviewer.svg" width="32" height="32" alt="">api/reviewer</a>
   <nav><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="scan.html" class=cur>Scanner</a></nav>
-  <div class="acts"><a class="b s" href="/login">Log in</a><a class="b s f" href="/signup">Sign up</a></div>
+  <div class="acts"><template><a class="b s" href="/login">Log in</a><a class="b s f" href="/signup">Sign up</a></template></div>
 </div></header>
 
 <div class="w">
@@ -47,6 +49,38 @@ async function read(url,options={}){
   return data;
 }
 
+function renderReport(scan, findings) {
+  const levels = ['critical','high','medium','low','info'];
+  const level = f => levels.includes(String(f.severity).toLowerCase()) ? f.severity.toLowerCase() : 'info';
+  const rows = [...findings].sort((a,b) => levels.indexOf(level(a))-levels.indexOf(level(b)));
+  const repo = scan.owner + '/' + scan.repo;
+  $('repo').value = scan.repoUrl;
+  $('repo').readOnly = true;
+  document.querySelector('.pagehead h1').textContent = 'Scan report';
+  document.querySelector('.pagehead .lead').textContent = repo;
+  const revision = [scan.branch, scan.commitSha?.slice(0,7)].filter(Boolean).map(esc).join(' · ');
+  const count = (n, word) => esc(n)+' '+word+(n===1?'':'s');
+  output.innerHTML = `
+    <div class="overview">
+      <div class="score"><small>Quality score</small><b>${esc(scan.qualityScore??'—')}</b> / 100</div>
+      <div><small>Coverage</small><strong>${count(scan.scannedFiles,'file')} scanned</strong>${revision}</div>
+      <div><small>Findings</small><strong>${rows.length} total</strong>
+        ${levels.map(l=>{const n=rows.filter(f=>level(f)===l).length;return n?'<span class="severity '+l+'">'+n+' '+l+'</span>':'';}).join('')}
+      </div>
+    </div>
+    ${scan.capped?'<p class="notice">File limit reached. This report covers only part of the repository.</p>':''}
+    ${scan.skippedFiles?'<p class="notice">Skipped '+count(scan.skippedFiles,'empty file')+'.</p>':''}
+    <div class="report-label m">${rows.length?'Findings by severity':'No findings reported'}</div>
+    ${rows.map(f=>`
+      <details class="finding">
+        <summary><span class="severity ${level(f)}">${level(f)}</span>
+          <span class="finding-title">${esc(f.title || f.category || 'Finding')}</span>
+          <code>${esc(f.filePath)}:${esc(f.lineNumber)}</code></summary>
+        <div class="explanation"><p>${esc(f.description)}</p>
+        ${f.suggestedFix?'<h3 class="m">Suggested fix</h3><pre>'+esc(f.suggestedFix)+'</pre>':''}</div>
+      </details>`).join('')}`;
+}
+
 async function track(id){
   const key=encodeURIComponent(id);
   for(let attempt=0;attempt<180;attempt++){
@@ -54,13 +88,7 @@ async function track(id){
     if(s.status==='failed') throw new Error(s.errorMessage||'Analysis failed.');
     if(s.status==='completed'){
       const report=await read('/api/v1/scans/'+key+'/findings');
-      output.innerHTML='<h2>Scan complete</h2><p>'+esc(s.scannedFiles)+' files scanned · '+
-        esc(report.findings.length)+' findings · Score '+esc(s.qualityScore??'—')+'</p>'+
-        (s.capped?'<p>File limit reached. Only part of this repository was scanned.</p>':'')+
-        '<p>'+esc(report.scan.summary)+'</p>'+
-        report.findings.map(f=>'<details><summary>'+esc(f.severity)+' · '+esc(f.title||f.category)+
-          '</summary><p>'+esc(f.filePath)+':'+esc(f.lineNumber)+'</p><p>'+esc(f.description)+
-          '</p><pre style="white-space:pre-wrap">'+esc(f.suggestedFix)+'</pre></details>').join('');
+      renderReport({...report.scan, ...s}, report.findings);
       return;
     }
     output.textContent='Scan '+s.status+' · '+(s.scannedFiles||0)+' / '+(s.totalFiles||'…')+' files';
