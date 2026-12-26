@@ -29,8 +29,10 @@ const repoScanSchema = new mongoose.Schema({
   },
   branch: {
     type: String,
-    default: 'main'
+    default: null
   },
+  commitSha: String,
+  skippedFiles: { type: Number, default: 0 },
   status: {
     type: String,
     enum: ['queued', 'fetching', 'analyzing', 'completed', 'failed'],

@@ -25,11 +25,7 @@ function getGroqClient() {
  */
 function parseAndValidateResponse(raw, filePath) {
   if (!raw || typeof raw !== 'string') {
-    return {
-      summary: 'No response received from Groq analysis engine.',
-      score: 100,
-      issues: []
-    };
+    throw new Error('Empty analysis response.');
   }
 
   let cleaned = raw.trim();
@@ -57,7 +53,7 @@ function parseAndValidateResponse(raw, filePath) {
 
   if (!startsWithArray && firstBrace !== -1 && lastBrace > firstBrace) {
     jsonCandidate = cleaned.slice(firstBrace, lastBrace + 1);
-  } else if (firstBracket !== -1 && lastBracket > firstBracket) {
+  } else if (startsWithArray && firstBracket !== -1 && lastBracket > firstBracket) {
     const arrayStr = cleaned.slice(firstBracket, lastBracket + 1);
     try {
       const parsedArray = JSON.parse(arrayStr);
@@ -73,11 +69,7 @@ function parseAndValidateResponse(raw, filePath) {
 
   if (!jsonCandidate) {
     logger.warn({ filePath }, 'Groq response contained no valid JSON structure.');
-    return {
-      summary: 'Unable to parse structured analysis findings.',
-      score: 100,
-      issues: []
-    };
+    throw new Error('Missing structured analysis.');
   }
 
   try {
@@ -91,16 +83,15 @@ function parseAndValidateResponse(raw, filePath) {
         }
       : rawParsed;
 
-    if (Array.isArray(normalized.issues)) {
-      normalized.issues = normalized.issues.map(issue => ({
-        file: issue.file || filePath,
-        line: issue.line || issue.lineNumber || 1,
-        severity: String(issue.severity || 'medium').toLowerCase(),
-        category: String(issue.category || 'security').toLowerCase(),
-        description: issue.description || issue.title || 'Potential vulnerability detected',
-        suggestedFix: issue.suggestedFix || 'Review and remediate this issue.'
-      }));
-    }
+    if (!Array.isArray(normalized.issues)) throw new Error('Missing issues.');
+    normalized.issues = normalized.issues.map(issue => ({
+      file: issue.file || filePath,
+      line: issue.line || issue.lineNumber || 1,
+      severity: String(issue.severity || 'medium').toLowerCase(),
+      category: String(issue.category || 'security').toLowerCase(),
+      description: issue.description || issue.title || 'Potential vulnerability detected',
+      suggestedFix: issue.suggestedFix || 'Review and remediate this issue.'
+    }));
 
     const validated = AnalysisResponseSchema.safeParse(normalized);
 
@@ -109,18 +100,9 @@ function parseAndValidateResponse(raw, filePath) {
     }
 
     logger.warn({ filePath, issues: validated.error.issues }, 'Groq Zod validation fallback triggered.');
-    return {
-      summary: normalized.summary || 'Analysis completed with validation fallbacks.',
-      score: typeof normalized.score === 'number' ? normalized.score : 100,
-      issues: Array.isArray(normalized.issues) ? normalized.issues : []
-    };
-  } catch (parseErr) {
-    logger.error({ err: parseErr, filePath }, 'Error parsing Groq analysis response.');
-    return {
-      summary: 'Error parsing code analysis response.',
-      score: 100,
-      issues: []
-    };
+    throw new Error('Invalid analysis schema.');
+  } catch (_parseErr) {
+    throw new Error('Invalid analysis response.');
   }
 }
 
@@ -193,11 +175,7 @@ async function analyzeCode(filePath, codeSnippet) {
   const groqClient = getGroqClient();
 
   if (!groqClient) {
-    return {
-      summary: 'Groq API key not configured.',
-      score: 100,
-      issues: []
-    };
+    throw new Error('Analysis provider is not configured.');
   }
 
   // Attempt with primary free model (qwen/qwen3.8-27b)
@@ -250,11 +228,7 @@ async function analyzeCode(filePath, codeSnippet) {
       return parseAndValidateResponse(fallbackRaw, filePath);
     } catch (fallbackErr) {
       logger.error({ err: fallbackErr, filePath, fallbackModel: FALLBACK_MODEL }, 'Groq fallback model failed.');
-      return {
-        summary: `Groq analysis failed: ${fallbackErr.message}`,
-        score: 100,
-        issues: []
-      };
+      throw new Error('Analysis unavailable. Please retry the scan.');
     }
   }
 }

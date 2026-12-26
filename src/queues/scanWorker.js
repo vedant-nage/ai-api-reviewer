@@ -97,18 +97,24 @@ const worker = new Worker(
 
       try {
         // A timed-out enqueue can reach Redis after the API cancelled the scan.
-        const claimed = await RepoScan.findByIdAndUpdate(scanId, { status: 'fetching' });
+        const claimed = await RepoScan.findByIdAndUpdate(scanId, {
+          status: 'fetching', scannedFiles: 0, skippedFiles: 0, findingsCount: 0,
+          qualityScore: null, errorMessage: '', completedAt: null, summary: '',
+          totalFiles: 0, totalFound: 0, capped: false, branch: null, commitSha: null
+        });
         if (!claimed) return { cancelled: true };
 
+        // Replace only this scan’s output on replay after an interrupted write.
+        await ScanFinding.deleteMany({ scanId });
         const {
-          files,
+          files, branch, commitSha,
           totalFound,
           scannedCount,
           capped
         } = await githubService.getRepoFiles(owner, repo);
 
         await RepoScan.findByIdAndUpdate(scanId, {
-          status: 'analyzing',
+          status: 'analyzing', branch, commitSha,
           totalFiles: scannedCount,
           totalFound,
           capped,
@@ -117,6 +123,7 @@ const worker = new Worker(
 
         const allFindings = [];
 
+        let skippedFiles = 0;
         for (const file of files) {
           const content = await githubService.getFileContent(
             owner,
@@ -125,9 +132,11 @@ const worker = new Worker(
             file.sha
           );
 
-          if (!content) {
+          if (content == null) throw new Error('Unable to read a source file. Scan incomplete.');
+          if (!content.trim()) {
+            skippedFiles++;
             await RepoScan.findByIdAndUpdate(scanId, {
-              $inc: { scannedFiles: 1 }
+              $inc: { skippedFiles: 1 }
             });
             continue;
           }
@@ -152,7 +161,6 @@ const worker = new Worker(
           }));
 
           if (records.length > 0) {
-            await ScanFinding.insertMany(records);
             allFindings.push(...records);
           }
 
@@ -162,13 +170,16 @@ const worker = new Worker(
           });
         }
 
+        const analyzed = files.length - skippedFiles;
+        if (!analyzed) throw new Error('No non-empty supported source files found.');
+        if (allFindings.length) await ScanFinding.insertMany(allFindings);
         const qualityScore = calculateScore(allFindings);
 
         await RepoScan.findByIdAndUpdate(scanId, {
           status: 'completed',
           findingsCount: allFindings.length,
           qualityScore,
-          summary: `Scan completed with ${allFindings.length} issue(s) identified across ${scannedCount} files.`,
+          summary: `Scan completed with ${allFindings.length} issue(s) identified across ${analyzed} files.`,
           completedAt: new Date()
         });
 

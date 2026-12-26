@@ -187,6 +187,8 @@ exports.getScanFindings = async (req, res, next) => {
         owner: scan.owner,
         repo: scan.repo,
         branch: scan.branch,
+        commitSha: scan.commitSha,
+        skippedFiles: scan.skippedFiles,
         status: scan.status,
         totalFiles: scan.totalFiles,
         totalFound: scan.totalFound,

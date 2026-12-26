@@ -109,6 +109,7 @@ exports.getRepoFiles = async (owner, repo) => {
       recursive: 'true'
     });
 
+    if (treeData.truncated) throw new Error('Incomplete repository tree.');
     const allSourceFiles = (treeData.tree || [])
       .filter(
         item =>
@@ -123,6 +124,8 @@ exports.getRepoFiles = async (owner, repo) => {
     const filesToScan = allSourceFiles.slice(0, FILE_LIMIT);
 
     return {
+      branch,
+      commitSha: sha,
       files: filesToScan.map(file => ({
         path: file.path,
         sha: file.sha
@@ -149,8 +152,8 @@ exports.getFileContent = async (owner, repo, filePath, fileSha) => {
       file_sha: fileSha
     });
 
-    if (!data || !data.content) {
-      return '';
+    if (!data || typeof data.content !== 'string') {
+      return null;
     }
 
     return data.encoding === 'base64'
@@ -193,7 +196,8 @@ exports.getPRFiles = async (owner, repo, pullNumber) => {
           file.sha
         );
 
-        if (content !== null) {
+        if (content === null) throw new Error('Unable to read pull request file.');
+        if (content) {
           fileDetails.push({
             path: file.filename,
             content

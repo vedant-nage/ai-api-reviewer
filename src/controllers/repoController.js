@@ -177,7 +177,7 @@ exports.getScanStatus = async (req, res, next) => {
     }
 
     const scan = await RepoScan.findById(scanId).select(
-      'userId orgId status totalFiles totalFound scannedFiles capped findingsCount qualityScore errorMessage completedAt'
+      'userId orgId status branch commitSha skippedFiles totalFiles totalFound scannedFiles capped findingsCount qualityScore errorMessage completedAt'
     );
 
     if (!scan) {
@@ -202,6 +202,7 @@ exports.getScanStatus = async (req, res, next) => {
     }
 
     return res.status(200).json({
+      branch: scan.branch, commitSha: scan.commitSha, skippedFiles: scan.skippedFiles,
       status: scan.status,
       totalFiles: scan.totalFiles,
       totalFound: scan.totalFound,
@@ -235,7 +236,7 @@ exports.getRecentScans = async (req, res, next) => {
     const scans = await RepoScan.find({ userId })
       .sort({ createdAt: -1 })
       .limit(20)
-      .select('repoUrl owner repo branch status findingsCount qualityScore createdAt completedAt');
+      .select('repoUrl owner repo branch commitSha status findingsCount qualityScore createdAt completedAt');
 
     // Deduplicate by repoUrl so the user sees the latest scan for each unique repository
     const seenUrls = new Set();
@@ -250,6 +251,7 @@ exports.getRecentScans = async (req, res, next) => {
           owner: scan.owner,
           repo: scan.repo,
           branch: scan.branch,
+          commitSha: scan.commitSha,
           status: scan.status,
           findingsCount: scan.findingsCount,
           qualityScore: scan.qualityScore,
