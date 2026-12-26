@@ -1,12 +1,14 @@
 (() => {
   const actions = document.querySelector('.acts');
   const guest = actions.querySelector("template").innerHTML;
+  const notify = state => window.dispatchEvent(new CustomEvent('reviewer:account', {detail:state}));
   async function sync() {
     actions.replaceChildren();
     try {
       const response = await fetch('/api/v1/auth/me', {cache:'no-store'});
       if (response.status === 401) {
         actions.innerHTML = guest;
+        notify({guest:true});
         return;
       }
       if (!response.ok) throw new Error();
@@ -33,15 +35,21 @@
         const result = await fetch('/api/v1/repo/recent', {cache:'no-store'});
         if (!result.ok) throw new Error();
         const {repos} = await result.json();
-        list.textContent = repos.length ? 'Recent reports' : 'No reports yet';
-        for (const repo of repos) {
+        notify({repos});
+        list.textContent = repos.length ? 'Your report' : '1 scan available';
+        if (repos.length) {
+          actions.querySelector('.popover > a').remove();
+          for (const link of document.querySelectorAll('a.b[href="scan.html"]')) link.textContent = 'View report →';
+        }
+        for (const repo of repos.slice(0,1)) {
           const link = document.createElement('a');
           link.href = '/scan.html?scanId=' + encodeURIComponent(repo.scanId);
           link.textContent = repo.owner + '/' + repo.repo;
           list.append(link);
         }
-      } catch { list.textContent = 'Reports unavailable'; }
+      } catch { list.textContent = 'Report unavailable'; notify({error:true}); }
     } catch {
+      notify({error:true});
       actions.innerHTML = '<button class="b s">Retry account</button>';
       actions.querySelector('button').onclick = sync;
     }

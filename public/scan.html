@@ -17,24 +17,23 @@
   <div class="acts"><template><a class="b s" href="/login">Log in</a><a class="b s f" href="/signup">Sign up</a></template></div>
 </div></header>
 
-<div class="w">
+<main class="w workspace">
   <div class="pagehead">
-    <p class="m kick mute">Repository scanner</p>
-    <h1>Paste a public repo. Get a report.</h1>
-    <p class="lead">Enter a public GitHub repository URL to analyse its API code. Each account can submit one scan.</p>
+    <p class="m kick mute">Repository review</p>
+    <h1>Repository scanner</h1>
+    <p class="lead">Each account includes one scan. You can return to your report at any time.</p>
   </div>
-</div>
-<section class="scan" style="margin-top:56px;border-bottom:2px solid var(--ink)"><div class="w">
-  <div style="height:56px"></div>
-  <form class="cmd" id="form">
-    <span>$ scan</span>
-    <input id="repo" type="url" placeholder="https://github.com/owner/repo" required aria-label="GitHub repository URL">
-    <button id="go" type="submit">Run scan</button>
+  <form id="form" hidden>
+    <label for="repo">Public GitHub repository</label>
+    <div class="cmd">
+      <input id="repo" type="url" placeholder="https://github.com/owner/repository" required>
+      <button id="go" type="submit">Run scan →</button>
+    </div>
+    <small>Check the URL before submitting. This uses your only scan.</small>
   </form>
-  <div class="res" id="res" aria-live="polite"><p class="e">// No scan results yet. Enter a GitHub repo URL and run a scan.</p></div>
-</div></section>
-
-<footer><div class="w m"><span>api/reviewer · MIT License</span><span class="mute"><a href="https://github.com/vedant-nage/ai-api-reviewer" target="_blank" rel="noopener" style="border-bottom:1px solid">GitHub repo ↗</a> &nbsp; Node.js · Express · Groq · BullMQ · Redis · MongoDB</span></div></footer>
+  <div id="res" aria-live="polite">Checking your account…</div>
+</main>
+<footer><div class="w m"><span>API Reviewer</span><a href="how-it-works.html">How it works ↗</a></div></footer>
 <script>
 
 const SCAN_ENDPOINT='/api/v1/repo/scan';
@@ -54,15 +53,15 @@ function renderReport(scan, findings) {
   const level = f => levels.includes(String(f.severity).toLowerCase()) ? f.severity.toLowerCase() : 'info';
   const rows = [...findings].sort((a,b) => levels.indexOf(level(a))-levels.indexOf(level(b)));
   const repo = scan.owner + '/' + scan.repo;
-  $('repo').value = scan.repoUrl;
-  $('repo').readOnly = true;
-  document.querySelector('.pagehead h1').textContent = 'Scan report';
-  document.querySelector('.pagehead .lead').textContent = repo;
+  document.querySelector('.pagehead h1').textContent = repo;
+  document.querySelector('.kick').textContent = 'Scan report';
+  document.querySelector('.lead').textContent = 'Scan complete · 1 of 1 scan used';
+  document.title = repo + ' — API Reviewer';
   const revision = [scan.branch, scan.commitSha?.slice(0,7)].filter(Boolean).map(esc).join(' · ');
   const count = (n, word) => esc(n)+' '+word+(n===1?'':'s');
   output.innerHTML = `
     <div class="overview">
-      <div class="score"><small>Quality score</small><b>${esc(scan.qualityScore??'—')}</b> / 100</div>
+      <div class="score"><div class="gauge" style="--value:${Math.min(100,Math.max(0,Number(scan.qualityScore)||0))}%"><b>${esc(scan.qualityScore??'—')}</b></div><div><small>Quality score</small>Out of 100</div></div>
       <div><small>Coverage</small><strong>${count(scan.scannedFiles,'file')} scanned</strong>${revision}</div>
       <div><small>Findings</small><strong>${rows.length} total</strong>
         ${levels.map(l=>{const n=rows.filter(f=>level(f)===l).length;return n?'<span class="severity '+l+'">'+n+' '+l+'</span>':'';}).join('')}
@@ -70,7 +69,7 @@ function renderReport(scan, findings) {
     </div>
     ${scan.capped?'<p class="notice">File limit reached. This report covers only part of the repository.</p>':''}
     ${scan.skippedFiles?'<p class="notice">Skipped '+count(scan.skippedFiles,'empty file')+'.</p>':''}
-    <div class="report-label m">${rows.length?'Findings by severity':'No findings reported'}</div>
+    <div class="report-label">${rows.length?'Findings':'No findings reported'}<button id="expand" type="button" ${rows.length?'':'hidden'}>Expand all</button></div>
     ${rows.map(f=>`
       <details class="finding">
         <summary><span class="severity ${level(f)}">${level(f)}</span>
@@ -98,7 +97,11 @@ async function track(id){
 }
 
 async function run(id){
-  if(id) $('repo').required=false;
+  if(id){
+    $('form').hidden=true;
+    document.querySelector('.pagehead h1').textContent='Scan status';
+    document.querySelector('.lead').textContent='1 of 1 scan used';
+  }
   button.disabled=true;
   button.textContent='Scanning…';
   output.textContent='Checking scan…';
@@ -108,21 +111,49 @@ async function run(id){
         body:JSON.stringify({repoUrl:$('repo').value.trim()})});
       if(!data.scanId) throw new Error('Missing scan ID.');
       id=data.scanId;
-      $('repo').required=false;
-      history.replaceState(null,'','?scanId='+encodeURIComponent(id));
+      $('form').hidden=true;
+      document.querySelector('.lead').textContent='1 of 1 scan used';
+      location.replace('/scan.html?scanId='+encodeURIComponent(id));
+      return;
     }
     await track(id);
   }catch(err){
     output.textContent=err.message||'Unable to load scan.';
     if(id) output.innerHTML+=' <a href="?scanId='+encodeURIComponent(id)+'">Check status again</a>';
   }finally{
-    button.disabled=false;
+    button.disabled=Boolean(id);
     button.textContent=id?'Refresh report':'Run scan';
   }
 }
 const currentId=()=>new URLSearchParams(location.search).get('scanId');
-$('form').addEventListener('submit',e=>{e.preventDefault();run(currentId());});
-if(currentId()) run(currentId());
+output.addEventListener('click',e=>{
+  if(e.target.id!=='expand') return;
+  const items=[...output.querySelectorAll('.finding')];
+  const expand=items.some(item=>!item.open);
+  items.forEach(item=>item.open=expand);
+});
+output.addEventListener('toggle',()=>{
+  const allOpen=!output.querySelector('.finding:not([open])');
+  if($('expand')) $('expand').textContent=allOpen?'Collapse all':'Expand all';
+},true);
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!$('form').hidden && !button.disabled) run();
+});
+window.addEventListener('reviewer:account',({detail})=>{
+  if(detail.guest){
+    output.innerHTML='<a class="b f" href="/login">Log in to continue →</a>';
+    return;
+  }
+  const id=currentId() || detail.repos?.[0]?.scanId;
+  if(id) return run(id);
+  if(detail.error){
+    output.innerHTML='Unable to check your scan. <a href="/scan.html">Retry</a>';
+    return;
+  }
+  output.textContent='';
+  $('form').hidden=false;
+});
 </script>
 </body>
 </html>

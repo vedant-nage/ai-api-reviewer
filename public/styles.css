@@ -357,40 +357,63 @@ details.li[open] p { animation:faq-reveal 180ms ease-out; }
 .popover button{background:none;border:none;font:inherit;cursor:pointer;width:100%;text-align:left}
 .popover a:hover,.popover button:hover{background:var(--hi)}
 
-/* Scan report */
-#res{min-height:0;padding:0;border:none;overflow-wrap:anywhere}
-#res .e{padding-block:18px}
-.overview{display:grid;grid-template-columns:1fr 1fr 1.4fr;border:1px solid #42433f;background:#191a18;margin:24px 0 12px}
-.overview>div{padding:24px;color:#bdbfb6;font:13px var(--mono)}
-.overview>div+div{border-left:1px solid #42433f}
-.overview small,.report-label{display:block;color:#bdbfb6;font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.08em}
-.overview strong{display:block;color:var(--paper);font:700 25px var(--disp);margin:10px 0}
-.score b{display:inline-block;font:700 52px/1 var(--disp);color:var(--hi);margin-top:10px}
-.report-label{padding:24px 0 14px;border-bottom:1px solid #42433f}
-.finding{border-bottom:1px solid #42433f}
-.finding summary{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,22%) 20px;align-items:center;gap:16px;padding:20px 10px;cursor:pointer;list-style:none}
-.finding summary:hover,.finding[open]{background:#1a1b18}
+/* Single-scan workspace */
+.workspace{max-width:1110px;min-height:65vh;overflow-wrap:anywhere}
+.workspace .pagehead{padding:54px 0 28px}
+.workspace .kick{margin-bottom:14px}
+.workspace h1{font:700 clamp(30px,4vw,48px)/1.13 var(--disp);letter-spacing:-.045em;max-width:none}
+.workspace .lead{font:15px/1.6 var(--body);margin:12px 0 0;color:#575950}
+.workspace #form{padding:32px;border:1px solid var(--soft);background:#fafaf7;border-radius:14px}
+.workspace label{font-weight:600}
+.workspace .cmd{margin:12px 0;border:1px solid #aaa99f;border-radius:7px;overflow:hidden;background:white}
+.workspace .cmd:focus-within{outline:2px solid var(--ink)}
+.workspace input{color:var(--ink)}
+.workspace .cmd button{border:none;background:var(--ink);color:var(--hi)}
+.workspace #form small{color:#595c54}
+#res:not(:empty){margin-top:12px}
+.overview{display:grid;grid-template-columns:1.15fr 1fr 1.45fr;background:#161815;color:#c6c8c0;align-items:center;border-radius:14px;padding:30px 0;font:13px/1.6 var(--mono)}
+.overview>div{padding:0 26px;min-width:0}
+.overview>div+div{border-left:1px solid #42453d}
+.overview small{display:block;color:#c6c8c0;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.09em;margin-bottom:9px}
+.overview strong{display:block;font:700 24px var(--disp);color:white;margin-bottom:8px}
+.score{display:flex;align-items:center;gap:18px}
+.gauge{display:grid;place-items:center;flex:none;width:86px;height:86px;border-radius:50%;background:conic-gradient(var(--hi) var(--value),#393b34 0)}
+.gauge b{display:grid;place-items:center;width:74px;height:74px;border-radius:50%;background:#161815;color:white;font:700 32px var(--disp)}
+.notice{margin-top:12px;font-size:14px}
+.report-label{display:flex;align-items:center;justify-content:space-between;margin:36px 0 16px;font:700 24px var(--disp);letter-spacing:-.03em}
+#expand{cursor:pointer;font:600 13px var(--body);border:1px solid #bbbcb3;border-radius:6px;background:transparent;padding:9px 14px;color:inherit}
+.finding{background:#fcfcf9;border:1px solid #d3d4cb;border-radius:10px;margin:10px 0;overflow:hidden}
+.finding summary{display:grid;grid-template-columns:90px minmax(0,1fr) minmax(0,19%) 18px;align-items:center;gap:18px;padding:22px;cursor:pointer;list-style:none}
+.finding summary:hover,#expand:hover{background:#f5f6ee}
+.finding summary:focus-visible{outline-offset:-3px}
 .finding summary:after{content:'+';font:20px var(--mono)}
 .finding[open] summary:after{content:'−'}
-.finding code{color:#c5c6bf;text-align:right;font:13px var(--mono)}
-.finding-title{font-weight:600}
-.severity{display:inline-block;font:500 11px/1.5 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:#d3d6d2;background:#323431;padding:4px 8px;text-align:center;margin:2px 5px 2px 0;border-radius:4px}
-.severity.critical{background:#432221;color:#ffaba6}
-.severity.high{background:#432e20;color:#ffba88}
-.severity.medium{background:#39331d;color:#f6d679}
-.severity.low{background:#1c3630;color:#94e5ca}
-.explanation{padding:0 32px 26px 122px;line-height:1.7;color:#d8d9d3}
-.explanation h3{color:var(--hi);margin:20px 0 8px}
-.explanation pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101110;padding:16px;font:14px/1.7 var(--mono)}
-@media(max-width:760px){
- .overview{grid-template-columns:1fr}
- .overview>div{padding:16px}
- .overview>div+div{border-left:none;border-top:1px solid #42433f}
- .finding summary{grid-template-columns:auto 1fr 20px;gap:10px}
+.finding code{font:13px var(--mono);text-align:right;color:#575b53}
+.finding-title{font:600 15px/1.55 var(--body)}
+.severity{display:inline-block;font:500 11px/1.45 var(--mono);letter-spacing:.03em;text-transform:uppercase;color:#363830;background:#ededeb;padding:4px 8px;text-align:center;margin:2px 5px 2px 0;border-radius:5px}
+.severity.critical{background:#ffe1df;color:#9e251d}
+.severity.high{background:#ffe7d6;color:#993f0b}
+.severity.medium{background:#fff0c6;color:#7b5100}
+.severity.low{background:#d9f4e7;color:#116345}
+.explanation{padding:20px 46px 26px 130px;line-height:1.7;color:#41433e;border-top:1px solid #e6e6df;font-size:15px}
+.explanation h3{color:#43453a;margin:20px 0 8px}
+.explanation pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f2eb;padding:16px;font:14px/1.7 var(--mono);border-radius:6px}
+@media(max-width:900px){
+ .overview{grid-template-columns:1fr;gap:18px;padding:22px}
+ .overview>div{padding:0}
+ .overview>div+div{border-left:0;border-top:1px solid #42453d;padding-top:18px}
+ .workspace .cmd button{width:100%}
+ .workspace input{width:100%;flex-basis:100%;font-size:16px}
+}
+@media(max-width:660px){
+ .workspace{padding-inline:16px}
+ .workspace .pagehead{padding:32px 0 16px}
+ .workspace #form{padding:18px}
+ .finding summary{grid-template-columns:auto 1fr 18px;gap:10px;padding:16px}
  .finding-title{grid-row:2;grid-column:1/-1}
  .finding code{grid-row:1;grid-column:2}
  .finding summary:after{grid-row:1;grid-column:3}
- .explanation{padding:0 12px 18px}
+ .explanation{padding:16px}
  .brand{font-size:17px;gap:6px}
  header .w{padding-inline:14px}
  .acts .b.s{padding-inline:8px}
